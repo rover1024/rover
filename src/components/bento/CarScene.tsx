@@ -18,120 +18,167 @@ export interface CarSceneProps {
 }
 
 /**
- * Parametric lofted body mesh for the 2025/2026 XPENG Next P7 (E29) fastback coupe.
- * Real dimensions scaled 1 unit = 1m: length ~5.02m, width ~1.97m, height ~1.42m.
- * Oriented with front nose at -X and rear tail at +X.
+ * Smooth Catmull-Rom 1D spline sampler across control knots.
  */
-function buildP7BodyGeometry(): THREE.BufferGeometry {
-  // Each station defines cross-section parameters along longitudinal X
-  interface Station {
-    x: number;
-    halfW: number;      // max body half-width at shoulder
-    sillY: number;      // bottom rocker / bumper height
-    beltY: number;      // shoulder beltline height
-    crownY: number;     // center hood / roof / deck height
-    crownHalfW: number; // width of upper deck / roof before curve drops
-    tumble: number;     // inward tuck of lower sill
+function sampleCurve(knots: number[], t: number): number {
+  const n = knots.length - 1;
+  const f = Math.max(0, Math.min(1, t)) * n;
+  const i = Math.min(n - 1, Math.floor(f));
+  const u = f - i;
+  const p0 = knots[Math.max(0, i - 1)];
+  const p1 = knots[i];
+  const p2 = knots[Math.min(n, i + 1)];
+  const p3 = knots[Math.min(n, i + 2)];
+  const u2 = u * u;
+  const u3 = u2 * u;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * u +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * u3)
+  );
+}
+
+/**
+ * Guarantee strictly outward-pointing triangle winding & smooth normals.
+ */
+function ensureOutwardWinding(geo: THREE.BufferGeometry, center: THREE.Vector3) {
+  const pos = geo.getAttribute('position');
+  const idx = geo.getIndex();
+  if (!idx) return;
+
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const ab = new THREE.Vector3();
+  const ac = new THREE.Vector3();
+  const triCenter = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+
+  let signedSum = 0;
+  const arr = idx.array;
+  for (let i = 0; i < arr.length; i += 3) {
+    a.fromBufferAttribute(pos, arr[i]);
+    b.fromBufferAttribute(pos, arr[i + 1]);
+    c.fromBufferAttribute(pos, arr[i + 2]);
+    ab.subVectors(b, a);
+    ac.subVectors(c, a);
+    normal.crossVectors(ab, ac);
+    triCenter.copy(a).add(b).add(c).multiplyScalar(1 / 3).sub(center);
+    signedSum += normal.dot(triCenter);
   }
 
-  const keyStations: Station[] = [
-    { x: -2.48, halfW: 0.66, sillY: 0.22, beltY: 0.45, crownY: 0.49, crownHalfW: 0.44, tumble: 0.14 },
-    { x: -2.38, halfW: 0.84, sillY: 0.16, beltY: 0.50, crownY: 0.56, crownHalfW: 0.62, tumble: 0.10 },
-    { x: -2.10, halfW: 0.94, sillY: 0.15, beltY: 0.58, crownY: 0.65, crownHalfW: 0.72, tumble: 0.08 },
-    { x: -1.68, halfW: 0.985, sillY: 0.15, beltY: 0.68, crownY: 0.73, crownHalfW: 0.76, tumble: 0.07 },
-    { x: -1.20, halfW: 0.98, sillY: 0.14, beltY: 0.75, crownY: 0.79, crownHalfW: 0.75, tumble: 0.06 },
-    { x: -0.78, halfW: 0.96, sillY: 0.14, beltY: 0.80, crownY: 0.85, crownHalfW: 0.73, tumble: 0.06 },
-    { x: -0.15, halfW: 0.96, sillY: 0.14, beltY: 0.83, crownY: 0.88, crownHalfW: 0.74, tumble: 0.06 },
-    { x: 0.60, halfW: 0.97, sillY: 0.14, beltY: 0.86, crownY: 0.91, crownHalfW: 0.75, tumble: 0.06 },
-    { x: 1.25, halfW: 0.99, sillY: 0.15, beltY: 0.91, crownY: 0.95, crownHalfW: 0.76, tumble: 0.07 },
-    { x: 1.75, halfW: 0.975, sillY: 0.18, beltY: 0.93, crownY: 0.96, crownHalfW: 0.74, tumble: 0.09 },
-    { x: 2.22, halfW: 0.90, sillY: 0.25, beltY: 0.90, crownY: 0.94, crownHalfW: 0.66, tumble: 0.12 },
-    { x: 2.46, halfW: 0.76, sillY: 0.34, beltY: 0.84, crownY: 0.87, crownHalfW: 0.54, tumble: 0.16 },
+  if (signedSum < 0) {
+    for (let i = 0; i < arr.length; i += 3) {
+      const tmp = arr[i + 1];
+      (arr as Uint16Array | Uint32Array)[i + 1] = arr[i + 2];
+      (arr as Uint16Array | Uint32Array)[i + 2] = tmp;
+    }
+    idx.needsUpdate = true;
+  }
+  geo.computeVertexNormals();
+}
+
+/**
+ * Precision-sculpted XPENG Next P7 (E29) Lower & Mid Body Shell.
+ * Authentic GT fastback proportions: 5.02m L x 1.97m W x 1.40m H, 3.01m wheelbase.
+ * Clean crisp nose, wide taut fenders clearing the 20" wheels with zero clipping,
+ * sleek Kammback rear tail.
+ */
+function buildLowerBodyGeometry(): THREE.BufferGeometry {
+  interface Knot {
+    x: number;
+    halfW: number;
+    sillY: number;
+    beltY: number;
+    deckY: number;
+    deckW: number;
+    tuck: number;
+  }
+
+  const knots: Knot[] = [
+    // Sharp crisp cyber-nose (vertical front edge, flat sculpted hood)
+    { x: -2.50, halfW: 0.72, sillY: 0.24, beltY: 0.50, deckY: 0.53, deckW: 0.58, tuck: 0.12 },
+    { x: -2.41, halfW: 0.87, sillY: 0.17, beltY: 0.57, deckY: 0.61, deckW: 0.72, tuck: 0.08 },
+    { x: -2.14, halfW: 0.955, sillY: 0.15, beltY: 0.68, deckY: 0.72, deckW: 0.78, tuck: 0.06 },
+    // Front fender crown cleanly clearing front axle (-1.50)
+    { x: -1.50, halfW: 0.995, sillY: 0.15, beltY: 0.78, deckY: 0.80, deckW: 0.81, tuck: 0.05 },
+    // Cowl / windshield base
+    { x: -0.92, halfW: 0.975, sillY: 0.15, beltY: 0.82, deckY: 0.84, deckW: 0.79, tuck: 0.05 },
+    // Sleek taut GT doors
+    { x: -0.15, halfW: 0.96, sillY: 0.15, beltY: 0.84, deckY: 0.86, deckW: 0.78, tuck: 0.05 },
+    { x: 0.65, halfW: 0.975, sillY: 0.15, beltY: 0.87, deckY: 0.89, deckW: 0.79, tuck: 0.05 },
+    // Muscular rear haunch cleanly clearing rear axle (+1.50)
+    { x: 1.50, halfW: 1.005, sillY: 0.16, beltY: 0.93, deckY: 0.96, deckW: 0.80, tuck: 0.06 },
+    { x: 2.04, halfW: 0.955, sillY: 0.21, beltY: 0.92, deckY: 0.95, deckW: 0.74, tuck: 0.09 },
+    // Crisp vertical Kammback rear tail
+    { x: 2.40, halfW: 0.865, sillY: 0.29, beltY: 0.87, deckY: 0.90, deckW: 0.66, tuck: 0.11 },
+    { x: 2.50, halfW: 0.76, sillY: 0.34, beltY: 0.82, deckY: 0.85, deckW: 0.56, tuck: 0.14 },
   ];
 
-  // Smoothly interpolate stations via CatmullRomCurve3-like sampling
-  const sampleCount = 46;
-  const xs = keyStations.map((s) => s.x);
-  const lerpCatmull = (vals: number[], t: number) => {
-    const n = vals.length - 1;
-    const f = t * n;
-    const i = Math.min(n - 1, Math.max(0, Math.floor(f)));
-    const u = f - i;
-    const p0 = vals[Math.max(0, i - 1)];
-    const p1 = vals[i];
-    const p2 = vals[Math.min(n, i + 1)];
-    const p3 = vals[Math.min(n, i + 2)];
-    const u2 = u * u;
-    const u3 = u2 * u;
-    return (
-      0.5 *
-      (2 * p1 +
-        (-p0 + p2) * u +
-        (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
-        (-p0 + 3 * p1 - 3 * p2 + p3) * u3)
-    );
-  };
+  const steps = 72;
+  const g = <K extends keyof Knot>(key: K) => knots.map((k) => k[key]);
+  const xs = g('x');
+  const hws = g('halfW');
+  const sys = g('sillY');
+  const bys = g('beltY');
+  const dys = g('deckY');
+  const dws = g('deckW');
+  const tks = g('tuck');
 
-  const stations: Station[] = [];
-  for (let i = 0; i <= sampleCount; i++) {
-    const t = i / sampleCount;
-    stations.push({
-      x: lerpCatmull(xs, t),
-      halfW: lerpCatmull(keyStations.map((s) => s.halfW), t),
-      sillY: lerpCatmull(keyStations.map((s) => s.sillY), t),
-      beltY: lerpCatmull(keyStations.map((s) => s.beltY), t),
-      crownY: lerpCatmull(keyStations.map((s) => s.crownY), t),
-      crownHalfW: lerpCatmull(keyStations.map((s) => s.crownHalfW), t),
-      tumble: lerpCatmull(keyStations.map((s) => s.tumble), t),
-    });
-  }
+  const rings: [number, number, number][][] = [];
 
-  // Build closed ring of 26 profile points for each station (clockwise looking from +X)
-  const buildRing = (s: Station): [number, number, number][] => {
-    const w = s.halfW;
-    const wb = Math.max(0.2, w - s.tumble);
-    const cw = Math.min(w - 0.05, s.crownHalfW);
-    const midY = (s.sillY + s.beltY) * 0.5;
-    const lowY = s.sillY + (s.beltY - s.sillY) * 0.22;
-    const highY = s.beltY + (s.crownY - s.beltY) * 0.62;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = sampleCurve(xs, t);
+    const w = sampleCurve(hws, t);
+    const sy = sampleCurve(sys, t);
+    const by = sampleCurve(bys, t);
+    const dy = sampleCurve(dys, t);
+    const dw = Math.min(w - 0.035, sampleCurve(dws, t));
+    const tk = sampleCurve(tks, t);
 
-    // Carve wheel arch recesses near front axle (-1.48) and rear axle (+1.52)
-    const archCut = (x: number, axle: number) => {
-      const dx = Math.abs(x - axle);
-      const r = 0.43;
+    // Circular wheel-arch cutouts around front (-1.50) and rear (+1.50) axles
+    const archCut = (axleX: number) => {
+      const dx = Math.abs(x - axleX);
+      const r = 0.425;
       if (dx >= r) return 0;
-      return Math.sqrt(r * r - dx * dx);
+      return Math.sqrt(1 - (dx / r) * (dx / r));
     };
-    const cut = Math.max(archCut(s.x, -1.48), archCut(s.x, 1.52));
-    const archSill = s.sillY + cut * 0.72;
-    const archInset = cut * 0.18;
+    const cut = Math.max(archCut(-1.50), archCut(1.50));
 
-    // Right half (+Z) from bottom center to top center, then mirror to left (-Z)
-    const rightHalf: [number, number][] = [
-      [0, s.sillY],
-      [wb * 0.55, s.sillY],
-      [wb - archInset, archSill],
-      [w - archInset * 0.7, Math.max(lowY, archSill + 0.04)],
-      [w, midY],
-      [w * 0.995, s.beltY * 0.96],
-      [w * 0.96, s.beltY],
-      [cw + (w - cw) * 0.52, highY],
-      [cw, s.crownY - 0.012],
-      [cw * 0.52, s.crownY + 0.008],
-      [0, s.crownY + 0.015],
+    // Wheel arch rises smoothly up to y = 0.735 without ever breaking the fender crown (0.78+)
+    const sillLift = Math.min(by - 0.05, sy + cut * 0.57);
+    const sillIn = w - tk - cut * 0.22;
+    const lowW = w - tk * 0.32 - cut * 0.16;
+    const lowY = Math.max(sy + (by - sy) * 0.28, sillLift + 0.015);
+    const midY = Math.max(sy + (by - sy) * 0.62, sillLift + 0.035);
+
+    // Subtle concave lower-door aero scallop between axles
+    const doorT = x > -0.95 && x < 0.95 ? Math.sin(((x + 0.95) / 1.9) * Math.PI) : 0;
+    const doorScallop = doorT * 0.025;
+
+    const half: [number, number][] = [
+      [0, sy],
+      [Math.max(0.16, sillIn * 0.62), sy],
+      [Math.max(0.26, sillIn), sillLift],
+      [Math.max(0.36, lowW - doorScallop), lowY],
+      [w - doorScallop * 0.5, midY],
+      [w, sy + (by - sy) * 0.86],
+      [w * 0.985, by],
+      [dw + (w - dw) * 0.52, by + (dy - by) * 0.64],
+      [dw, dy - 0.008],
+      [dw * 0.5, dy + 0.008],
+      [0, dy + 0.014],
     ];
 
-    const pts: [number, number, number][] = [];
-    for (let i = 0; i < rightHalf.length; i++) {
-      pts.push([s.x, rightHalf[i][1], rightHalf[i][0]]);
-    }
-    for (let i = rightHalf.length - 2; i >= 1; i--) {
-      pts.push([s.x, rightHalf[i][1], -rightHalf[i][0]]);
-    }
-    return pts;
-  };
+    const ring: [number, number, number][] = [];
+    for (let j = 0; j < half.length; j++) ring.push([x, half[j][1], half[j][0]]);
+    for (let j = half.length - 2; j >= 1; j--) ring.push([x, half[j][1], -half[j][0]]);
+    rings.push(ring);
+  }
 
-  const rings = stations.map(buildRing);
   const ringLen = rings[0].length;
   const positions: number[] = [];
   const indices: number[] = [];
@@ -150,41 +197,37 @@ function buildP7BodyGeometry(): THREE.BufferGeometry {
       const b = (i + 1) * ringLen + j;
       const c = (i + 1) * ringLen + nextJ;
       const d = i * ringLen + nextJ;
-      indices.push(a, d, b);
-      indices.push(b, d, c);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
     }
   }
 
-  // Cap front & rear smoothly
-  const frontCenterIdx = positions.length / 3;
-  const fS = stations[0];
-  positions.push(fS.x - 0.03, (fS.sillY + fS.crownY) * 0.52, 0);
+  // Smooth front & rear caps
+  const fCenter = positions.length / 3;
+  positions.push(-2.515, 0.40, 0);
   for (let j = 0; j < ringLen; j++) {
-    const nextJ = (j + 1) % ringLen;
-    indices.push(frontCenterIdx, j, nextJ);
+    indices.push(fCenter, (j + 1) % ringLen, j);
   }
 
-  const rearCenterIdx = positions.length / 3;
-  const rS = stations[stations.length - 1];
+  const rCenter = positions.length / 3;
   const lastBase = (rings.length - 1) * ringLen;
-  positions.push(rS.x + 0.03, (rS.sillY + rS.crownY) * 0.54, 0);
+  positions.push(2.515, 0.62, 0);
   for (let j = 0; j < ringLen; j++) {
-    const nextJ = (j + 1) % ringLen;
-    indices.push(rearCenterIdx, lastBase + nextJ, lastBase + j);
+    indices.push(rCenter, lastBase + j, lastBase + ((j + 1) % ringLen));
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setIndex(indices);
-  geo.computeVertexNormals();
+  ensureOutwardWinding(geo, new THREE.Vector3(0, 0.55, 0));
   return geo;
 }
 
 /**
- * Smooth lofted fastback glasshouse & canopy for XPENG Next P7.
+ * Low-slung sweeping fastback panoramic glass canopy (0.201 Cd silhouette).
  */
-function buildCabinGeometry(): THREE.BufferGeometry {
-  interface CabStation {
+function buildFastbackGreenhouseGeometry(): THREE.BufferGeometry {
+  interface CabKnot {
     x: number;
     baseY: number;
     topY: number;
@@ -192,101 +235,135 @@ function buildCabinGeometry(): THREE.BufferGeometry {
     topW: number;
   }
 
-  const keys: CabStation[] = [
-    { x: -0.92, baseY: 0.78, topY: 0.81, baseW: 0.76, topW: 0.68 }, // windshield base
-    { x: -0.58, baseY: 0.81, topY: 1.07, baseW: 0.79, topW: 0.64 }, // mid windshield
-    { x: -0.18, baseY: 0.84, topY: 1.36, baseW: 0.82, topW: 0.60 }, // header / A-pillar top
-    { x: 0.25, baseY: 0.85, topY: 1.42, baseW: 0.83, topW: 0.59 },  // roof apex
-    { x: 0.82, baseY: 0.87, topY: 1.36, baseW: 0.82, topW: 0.57 },  // rear cabin fastback
-    { x: 1.45, baseY: 0.90, topY: 1.18, baseW: 0.79, topW: 0.56 },  // sweeping rear glass
-    { x: 2.02, baseY: 0.92, topY: 0.96, baseW: 0.72, topW: 0.54 },  // rear deck merge
+  const knots: CabKnot[] = [
+    { x: -1.04, baseY: 0.79, topY: 0.82, baseW: 0.78, topW: 0.68 },
+    { x: -0.66, baseY: 0.82, topY: 1.07, baseW: 0.82, topW: 0.64 },
+    { x: -0.18, baseY: 0.84, topY: 1.32, baseW: 0.84, topW: 0.61 },
+    { x: 0.26, baseY: 0.86, topY: 1.375, baseW: 0.84, topW: 0.60 },
+    { x: 0.82, baseY: 0.88, topY: 1.32, baseW: 0.83, topW: 0.58 },
+    { x: 1.46, baseY: 0.91, topY: 1.15, baseW: 0.79, topW: 0.56 },
+    { x: 2.04, baseY: 0.93, topY: 0.99, baseW: 0.73, topW: 0.54 },
+    { x: 2.28, baseY: 0.91, topY: 0.93, baseW: 0.66, topW: 0.48 },
   ];
 
-  const sampleCount = 28;
-  const lerp = (arr: number[], t: number) => {
-    const n = arr.length - 1;
-    const f = t * n;
-    const i = Math.min(n - 1, Math.floor(f));
-    const u = f - i;
-    const p0 = arr[Math.max(0, i - 1)];
-    const p1 = arr[i];
-    const p2 = arr[Math.min(n, i + 1)];
-    const p3 = arr[Math.min(n, i + 2)];
-    const u2 = u * u;
-    const u3 = u2 * u;
-    return (
-      0.5 *
-      (2 * p1 +
-        (-p0 + p2) * u +
-        (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
-        (-p0 + 3 * p1 - 3 * p2 + p3) * u3)
-    );
-  };
+  const steps = 42;
+  const xs = knots.map((k) => k.x);
+  const bys = knots.map((k) => k.baseY);
+  const tys = knots.map((k) => k.topY);
+  const bws = knots.map((k) => k.baseW);
+  const tws = knots.map((k) => k.topW);
 
   const rings: [number, number, number][][] = [];
-  for (let i = 0; i <= sampleCount; i++) {
-    const t = i / sampleCount;
-    const x = lerp(keys.map((k) => k.x), t);
-    const by = lerp(keys.map((k) => k.baseY), t);
-    const ty = lerp(keys.map((k) => k.topY), t);
-    const bw = lerp(keys.map((k) => k.baseW), t);
-    const tw = lerp(keys.map((k) => k.topW), t);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = sampleCurve(xs, t);
+    const by = sampleCurve(bys, t);
+    const ty = sampleCurve(tys, t);
+    const bw = sampleCurve(bws, t);
+    const tw = sampleCurve(tws, t);
 
-    const right: [number, number][] = [
-      [bw, by],
-      [bw * 0.94 + tw * 0.06, by + (ty - by) * 0.45],
-      [tw + (bw - tw) * 0.25, by + (ty - by) * 0.85],
-      [tw, ty - 0.015],
+    const half: [number, number][] = [
+      [0, by - 0.06],
+      [bw, by - 0.04],
+      [bw, by + 0.02],
+      [bw * 0.91 + tw * 0.09, by + (ty - by) * 0.44],
+      [tw + (bw - tw) * 0.24, by + (ty - by) * 0.84],
+      [tw, ty - 0.014],
       [tw * 0.5, ty + 0.008],
-      [0, ty + 0.014],
+      [0, ty + 0.015],
     ];
+
     const ring: [number, number, number][] = [];
-    for (let j = 0; j < right.length; j++) ring.push([x, right[j][1], right[j][0]]);
-    for (let j = right.length - 2; j >= 0; j--) ring.push([x, right[j][1], -right[j][0]]);
+    for (let j = 0; j < half.length; j++) ring.push([x, half[j][1], half[j][0]]);
+    for (let j = half.length - 2; j >= 1; j--) ring.push([x, half[j][1], -half[j][0]]);
     rings.push(ring);
   }
 
-  const rLen = rings[0].length;
+  const ringLen = rings[0].length;
   const positions: number[] = [];
   const indices: number[] = [];
+
   for (let i = 0; i < rings.length; i++) {
-    for (let j = 0; j < rLen; j++) {
+    for (let j = 0; j < ringLen; j++) {
       positions.push(rings[i][j][0], rings[i][j][1], rings[i][j][2]);
     }
   }
+
   for (let i = 0; i < rings.length - 1; i++) {
-    for (let j = 0; j < rLen - 1; j++) {
-      const a = i * rLen + j;
-      const b = (i + 1) * rLen + j;
-      const c = (i + 1) * rLen + (j + 1);
-      const d = i * rLen + (j + 1);
-      indices.push(a, d, b);
-      indices.push(b, d, c);
+    for (let j = 0; j < ringLen; j++) {
+      const nextJ = (j + 1) % ringLen;
+      const a = i * ringLen + j;
+      const b = (i + 1) * ringLen + j;
+      const c = (i + 1) * ringLen + nextJ;
+      const d = i * ringLen + nextJ;
+      indices.push(a, b, d);
+      indices.push(b, c, d);
     }
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setIndex(indices);
-  geo.computeVertexNormals();
+  ensureOutwardWinding(geo, new THREE.Vector3(0.4, 1.0, 0));
   return geo;
 }
 
 /**
- * Custom 4-spoke X-shaped "菜刀" (Cleaver) machined aero blade wheel geometry.
- * Exactly 4 wide asymmetric directional blades at 45°, 135°, 225°, 315° forming a crisp X.
+ * Starlight Silver roof arch rails & curved flush hood-fender slash trims.
  */
-function buildCleaverBladeGeometry(): THREE.ExtrudeGeometry {
-  const shape = new THREE.Shape();
-  // Asymmetric cleaver blade extending from hub radius (0.075) to outer rim lip (0.285)
-  shape.moveTo(0.068, -0.024);
-  shape.lineTo(0.286, -0.068);
-  shape.lineTo(0.286, 0.036);
-  shape.lineTo(0.074, 0.032);
-  shape.closePath();
+function buildRoofRailGeometry(side: 1 | -1): THREE.TubeGeometry {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.98, 0.815, side * 0.785),
+    new THREE.Vector3(-0.56, 1.11, side * 0.675),
+    new THREE.Vector3(-0.12, 1.33, side * 0.615),
+    new THREE.Vector3(0.32, 1.372, side * 0.605),
+    new THREE.Vector3(0.86, 1.315, side * 0.595),
+    new THREE.Vector3(1.50, 1.145, side * 0.625),
+    new THREE.Vector3(2.10, 0.965, side * 0.725),
+  ]);
+  return new THREE.TubeGeometry(curve, 36, 0.036, 12, false);
+}
 
-  return new THREE.ExtrudeGeometry(shape, {
-    depth: 0.022,
+function buildHoodSlashGeometry(side: 1 | -1): THREE.TubeGeometry {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-2.36, 0.605, side * 0.76),
+    new THREE.Vector3(-2.05, 0.71, side * 0.80),
+    new THREE.Vector3(-1.55, 0.79, side * 0.825),
+    new THREE.Vector3(-1.02, 0.835, side * 0.80),
+  ]);
+  return new THREE.TubeGeometry(curve, 24, 0.018, 8, false);
+}
+
+/**
+ * Curved front light bar following the exact nose contour of the XPENG Next P7.
+ */
+function buildCurvedFrontBarGeometry(xBase: number, yPos: number, radius = 0.012): THREE.TubeGeometry {
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(xBase + 0.085, yPos - 0.004, -0.78),
+    new THREE.Vector3(xBase + 0.025, yPos, -0.44),
+    new THREE.Vector3(xBase, yPos + 0.004, 0),
+    new THREE.Vector3(xBase + 0.025, yPos, 0.44),
+    new THREE.Vector3(xBase + 0.085, yPos - 0.004, 0.78),
+  ]);
+  return new THREE.TubeGeometry(curve, 32, radius, 10, false);
+}
+
+/**
+ * Exact 4-Spoke X-Shaped "菜刀" (Cleaver) 20" Sport Wheel from XPENG Next P7:
+ * - 4 bold, wide, flat brushed-silver blades in a crisp X (45°, 135°, 225°, 315°)
+ * - 4 dark dual-slit cross-spokes (+) at 0°, 90°, 180°, 270°
+ * - Open hollow barrel revealing drilled brake rotor & vivid orange-red Brembo caliper!
+ */
+function buildCleaverSpokeGeometry(): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape();
+  s.moveTo(0.056, -0.048);
+  s.lineTo(0.284, -0.066);
+  s.lineTo(0.284, 0.066);
+  s.lineTo(0.056, 0.048);
+  s.closePath();
+
+  return new THREE.ExtrudeGeometry(s, {
+    depth: 0.018,
     bevelEnabled: true,
     bevelThickness: 0.004,
     bevelSize: 0.004,
@@ -294,132 +371,150 @@ function buildCleaverBladeGeometry(): THREE.ExtrudeGeometry {
   });
 }
 
-function XpengCleaverWheel({
+function XpengFourSpokeXWheel({
   position,
   side,
-  bladeGeo,
+  spokeGeo,
 }: {
   position: [number, number, number];
   side: 1 | -1;
-  bladeGeo: THREE.ExtrudeGeometry;
+  spokeGeo: THREE.ExtrudeGeometry;
 }) {
-  // Orient outward face along +Z for right side (side = 1) or -Z for left side (side = -1)
   return (
     <group position={position} rotation={[0, side === 1 ? 0 : Math.PI, 0]}>
-      {/* Low-profile performance tire */}
-      <mesh rotation={[0, 0, 0]} castShadow receiveShadow>
-        <torusGeometry args={[0.312, 0.068, 22, 48]} />
-        <meshStandardMaterial color="#15171c" roughness={0.84} metalness={0.05} />
+      {/* Low-profile 20" Performance Tire */}
+      <mesh castShadow receiveShadow>
+        <torusGeometry args={[0.31, 0.066, 24, 52]} />
+        <meshStandardMaterial color="#15171d" roughness={0.84} metalness={0.04} />
       </mesh>
-      {/* Tire sidewall fill cylinder */}
       <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <cylinderGeometry args={[0.32, 0.32, 0.24, 40, 1, true]} />
-        <meshStandardMaterial color="#181a20" roughness={0.86} metalness={0.04} />
+        <cylinderGeometry args={[0.358, 0.358, 0.24, 48, 1, true]} />
+        <meshStandardMaterial color="#181b22" roughness={0.86} metalness={0.04} />
       </mesh>
 
-      {/* Gloss black deep inner barrel & aero disc */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -0.01]}>
-        <cylinderGeometry args={[0.288, 0.288, 0.21, 40]} />
+      {/* Open Hollow Gloss-Black Outer Barrel + Recessed Backplate */}
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.292, 0.292, 0.21, 44, 1, true]} />
         <meshPhysicalMaterial
-          color="#0b0d12"
-          metalness={0.62}
-          roughness={0.22}
-          clearcoat={0.9}
-        />
-      </mesh>
-
-      {/* Metallic rim outer lip ring */}
-      <mesh position={[0, 0, 0.098]}>
-        <torusGeometry args={[0.284, 0.01, 14, 48]} />
-        <meshPhysicalMaterial
-          color="#dce2eb"
-          metalness={0.94}
-          roughness={0.14}
-          clearcoat={0.6}
-        />
-      </mesh>
-
-      {/* Brake rotor & dark red caliper behind blades */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.03]}>
-        <cylinderGeometry args={[0.205, 0.205, 0.018, 32]} />
-        <meshStandardMaterial color="#7d8694" metalness={0.85} roughness={0.34} />
-      </mesh>
-      <mesh position={[0.145, 0.03, 0.045]}>
-        <boxGeometry args={[0.07, 0.13, 0.045]} />
-        <meshStandardMaterial color="#b91c1c" metalness={0.5} roughness={0.28} />
-      </mesh>
-
-      {/* EXACTLY 4 MACHINED SILVER "菜刀" CLEAVER BLADES IN AN X SHAPE (45°, 135°, 225°, 315°) */}
-      {[0, 1, 2, 3].map((idx) => {
-        const angle = Math.PI / 4 + (idx * Math.PI) / 2;
-        return (
-          <group key={idx} rotation={[0, 0, angle]}>
-            {/* Machined silver cleaver spoke */}
-            <mesh geometry={bladeGeo} position={[0, 0, 0.088]} castShadow>
-              <meshPhysicalMaterial
-                color="#e5eaf2"
-                metalness={0.95}
-                roughness={0.14}
-                clearcoat={0.85}
-                clearcoatRoughness={0.08}
-              />
-            </mesh>
-            {/* Contrasting gloss-black aero insert alongside each cleaver blade */}
-            <mesh position={[0.185, 0.068, 0.086]} rotation={[0, 0, 0.22]}>
-              <boxGeometry args={[0.19, 0.032, 0.014]} />
-              <meshPhysicalMaterial
-                color="#12151c"
-                metalness={0.45}
-                roughness={0.2}
-                clearcoat={1}
-              />
-            </mesh>
-          </group>
-        );
-      })}
-
-      {/* Center hub cap */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.104]}>
-        <cylinderGeometry args={[0.064, 0.068, 0.022, 28]} />
-        <meshPhysicalMaterial
-          color="#161922"
-          metalness={0.7}
+          color="#0a0c11"
+          metalness={0.68}
           roughness={0.2}
           clearcoat={0.9}
+          side={THREE.DoubleSide}
         />
       </mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -0.085]}>
+        <cylinderGeometry args={[0.29, 0.29, 0.015, 44]} />
+        <meshStandardMaterial color="#090b10" roughness={0.5} metalness={0.5} />
+      </mesh>
+
+      {/* Machined Silver Outer Rim Lip */}
+      <mesh position={[0, 0, 0.104]}>
+        <torusGeometry args={[0.289, 0.011, 14, 52]} />
+        <meshPhysicalMaterial color="#e2e8f0" metalness={0.95} roughness={0.14} clearcoat={0.85} />
+      </mesh>
+
+      {/* Visible Drilled Metallic Brake Rotor + Vivid Orange-Red Brembo Caliper */}
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.012]}>
+        <cylinderGeometry args={[0.228, 0.228, 0.016, 40]} />
+        <meshStandardMaterial color="#94a0b2" metalness={0.88} roughness={0.28} />
+      </mesh>
+      <mesh position={[0.17, 0.01, 0.042]}>
+        <boxGeometry args={[0.078, 0.16, 0.05]} />
+        <meshPhysicalMaterial color="#f04a10" metalness={0.3} roughness={0.2} clearcoat={0.95} />
+      </mesh>
+
+      {/* 4 Gloss-Black Dual-Slit Cross Spokes (+ at 0°, 90°, 180°, 270°) */}
+      {[0, 1, 2, 3].map((idx) => (
+        <group key={`plus-${idx}`} rotation={[0, 0, (idx * Math.PI) / 2]}>
+          <mesh position={[0.175, 0.024, 0.082]}>
+            <boxGeometry args={[0.22, 0.016, 0.016]} />
+            <meshPhysicalMaterial color="#121620" metalness={0.7} roughness={0.18} clearcoat={1} />
+          </mesh>
+          <mesh position={[0.175, -0.024, 0.082]}>
+            <boxGeometry args={[0.22, 0.016, 0.016]} />
+            <meshPhysicalMaterial color="#121620" metalness={0.7} roughness={0.18} clearcoat={1} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* EXACTLY 4 WIDE BRUSHED-SILVER "菜刀" CLEAVER BLADES IN A BOLD X (45°, 135°, 225°, 315°) */}
+      {[0, 1, 2, 3].map((idx) => (
+        <group key={`xblade-${idx}`} rotation={[0, 0, Math.PI / 4 + (idx * Math.PI) / 2]}>
+          <mesh geometry={spokeGeo} position={[0, 0, 0.094]} castShadow>
+            <meshPhysicalMaterial
+              color="#eaf0f8"
+              metalness={0.96}
+              roughness={0.13}
+              clearcoat={0.9}
+              clearcoatRoughness={0.06}
+            />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Center Dark Metallic Horizontal XPENG Cap Bar */}
       <mesh position={[0, 0, 0.116]}>
-        <torusGeometry args={[0.056, 0.005, 10, 28]} />
+        <boxGeometry args={[0.148, 0.044, 0.016]} />
+        <meshPhysicalMaterial color="#181c26" metalness={0.8} roughness={0.2} clearcoat={0.9} />
+      </mesh>
+      <mesh position={[0, 0, 0.125]}>
+        <boxGeometry args={[0.082, 0.008, 0.004]} />
         <meshStandardMaterial color="#e2e8f0" metalness={0.95} roughness={0.15} />
       </mesh>
     </group>
   );
 }
 
-function XpengNextP7Model({
+/**
+ * Full Starlight Silver (星月银) XPENG Next P7 3D Assembly.
+ */
+function XpengNextP7StarlightSilver({
   lightsOn = true,
   wingUp = false,
 }: {
   lightsOn: boolean;
   wingUp: boolean;
 }) {
-  const bodyGeo = useMemo(() => buildP7BodyGeometry(), []);
-  const cabinGeo = useMemo(() => buildCabinGeometry(), []);
-  const bladeGeo = useMemo(() => buildCleaverBladeGeometry(), []);
+  const bodyGeo = useMemo(() => buildLowerBodyGeometry(), []);
+  const cabinGeo = useMemo(() => buildFastbackGreenhouseGeometry(), []);
+  const roofRailR = useMemo(() => buildRoofRailGeometry(1), []);
+  const roofRailL = useMemo(() => buildRoofRailGeometry(-1), []);
+  const slashR = useMemo(() => buildHoodSlashGeometry(1), []);
+  const slashL = useMemo(() => buildHoodSlashGeometry(-1), []);
+  const frontVisorGeo = useMemo(() => buildCurvedFrontBarGeometry(-2.49, 0.485, 0.042), []);
+  const frontDrlGeo = useMemo(() => buildCurvedFrontBarGeometry(-2.518, 0.512, 0.012), []);
+  const spokeGeo = useMemo(() => buildCleaverSpokeGeometry(), []);
   const wingRef = useRef<THREE.Group>(null);
 
   useEffect(() => {
     return () => {
       bodyGeo.dispose();
       cabinGeo.dispose();
-      bladeGeo.dispose();
+      roofRailR.dispose();
+      roofRailL.dispose();
+      slashR.dispose();
+      slashL.dispose();
+      frontVisorGeo.dispose();
+      frontDrlGeo.dispose();
+      spokeGeo.dispose();
     };
-  }, [bodyGeo, cabinGeo, bladeGeo]);
+  }, [
+    bodyGeo,
+    cabinGeo,
+    roofRailR,
+    roofRailL,
+    slashR,
+    slashL,
+    frontVisorGeo,
+    frontDrlGeo,
+    spokeGeo,
+  ]);
 
   useFrame((_, delta) => {
     if (!wingRef.current) return;
-    const targetY = wingUp ? 1.035 : 0.945;
-    const targetRot = wingUp ? 0.18 : 0.03;
+    const targetY = wingUp ? 1.03 : 0.945;
+    const targetRot = wingUp ? 0.2 : 0.03;
     wingRef.current.position.y = THREE.MathUtils.lerp(
       wingRef.current.position.y,
       targetY,
@@ -432,194 +527,260 @@ function XpengNextP7Model({
     );
   });
 
-  const drlIntensity = lightsOn ? 3.2 : 0.05;
-  const tailIntensity = lightsOn ? 2.8 : 0.1;
+  const drlGlow = lightsOn ? 3.5 : 0.06;
+  const tailGlow = lightsOn ? 3.2 : 0.08;
+
+  // Starlight Silver (星月银) clearcoat metallic finish
+  const starlightSilverProps = {
+    color: '#d6dce6',
+    metalness: 0.85,
+    roughness: 0.17,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 2.05,
+  };
 
   return (
-    <group position={[0, 0.02, 0]}>
-      {/* Sculpted Liquid Metallic Silver Fastback Body */}
+    <group position={[0, 0.01, 0]}>
+      {/* 1. Sculpted Starlight Silver Fastback Body */}
       <mesh geometry={bodyGeo} castShadow receiveShadow>
-        <meshPhysicalMaterial
-          color="#cfd6e0"
-          metalness={0.88}
-          roughness={0.16}
-          clearcoat={1.0}
-          clearcoatRoughness={0.05}
-          envMapIntensity={2.1}
-        />
+        <meshPhysicalMaterial {...starlightSilverProps} />
       </mesh>
 
-      {/* Smoked Panoramic Glass Canopy */}
+      {/* 2. Smoked Panoramic Glass Greenhouse */}
       <mesh geometry={cabinGeo} castShadow>
         <meshPhysicalMaterial
-          color="#0a0e16"
-          metalness={0.25}
+          color="#0b1019"
+          metalness={0.28}
           roughness={0.04}
           clearcoat={1.0}
           clearcoatRoughness={0.02}
-          envMapIntensity={2.4}
+          envMapIntensity={2.5}
         />
       </mesh>
 
-      {/* Gloss-Black Side Skirts & Underbody Floor */}
-      <mesh position={[0, 0.135, 0]} castShadow>
-        <boxGeometry args={[4.55, 0.07, 1.72]} />
-        <meshStandardMaterial color="#0b0d11" roughness={0.4} metalness={0.35} />
+      {/* 3. Starlight Silver Sculpted Roof Arch Rails */}
+      <mesh geometry={roofRailR} castShadow>
+        <meshPhysicalMaterial {...starlightSilverProps} />
+      </mesh>
+      <mesh geometry={roofRailL} castShadow>
+        <meshPhysicalMaterial {...starlightSilverProps} />
       </mesh>
 
-      {/* Front Lower Aero Chin Splitter & Grille (clean, NO license plate) */}
-      <mesh position={[-2.34, 0.21, 0]}>
+      {/* 4. Flush Gloss-Black Hood-to-A-Pillar Slash Channels */}
+      <mesh geometry={slashR}>
+        <meshPhysicalMaterial color="#090b10" roughness={0.1} metalness={0.45} clearcoat={1} />
+      </mesh>
+      <mesh geometry={slashL}>
+        <meshPhysicalMaterial color="#090b10" roughness={0.1} metalness={0.45} clearcoat={1} />
+      </mesh>
+
+      {/* 5. Compact Inner Wheel-Well Liners (strictly below fender height — zero poking!) */}
+      {([-1.50, 1.50] as const).map((ax) =>
+        ([-1, 1] as const).map((side) => (
+          <mesh
+            key={`liner-${ax}-${side}`}
+            position={[ax, 0.36, side * 0.66]}
+            rotation={[Math.PI / 2, 0, 0]}
+          >
+            <cylinderGeometry args={[0.355, 0.355, 0.36, 28]} />
+            <meshStandardMaterial color="#06070a" roughness={0.95} />
+          </mesh>
+        )),
+      )}
+
+      {/* 6. Underbody Dark Aero Floor & Full-Length Gloss-Black Side Skirts */}
+      <mesh position={[0, 0.145, 0]} castShadow>
+        <boxGeometry args={[4.42, 0.072, 1.84]} />
+        <meshPhysicalMaterial color="#090b10" roughness={0.24} metalness={0.35} clearcoat={0.7} />
+      </mesh>
+
+      {/* 7. Aggressive Front Lower Aero Chin Splitter & Intake (Clean bumper, NO license plate) */}
+      <mesh position={[-2.35, 0.22, 0]}>
         <boxGeometry args={[0.28, 0.15, 1.56]} />
-        <meshPhysicalMaterial color="#0a0c10" roughness={0.24} metalness={0.35} clearcoat={0.6} />
+        <meshPhysicalMaterial color="#090b10" roughness={0.22} metalness={0.35} clearcoat={0.7} />
       </mesh>
-      <mesh position={[-2.43, 0.155, 0]}>
-        <boxGeometry args={[0.14, 0.035, 1.66]} />
-        <meshPhysicalMaterial color="#11141c" roughness={0.2} metalness={0.45} clearcoat={0.8} />
-      </mesh>
-
-      {/* Front Full-Width Gloss Black Light Visor Band */}
-      <mesh position={[-2.455, 0.445, 0]}>
-        <boxGeometry args={[0.07, 0.085, 1.44]} />
-        <meshPhysicalMaterial color="#07080b" roughness={0.08} metalness={0.3} clearcoat={1} />
+      <mesh position={[-2.44, 0.158, 0]}>
+        <boxGeometry args={[0.16, 0.036, 1.68]} />
+        <meshPhysicalMaterial color="#10131c" roughness={0.18} metalness={0.45} clearcoat={0.9} />
       </mesh>
 
-      {/* Signature Front Horizontal Starlight LED Light Bar */}
-      <mesh position={[-2.494, 0.468, 0]}>
-        <boxGeometry args={[0.016, 0.02, 1.42]} />
+      {/* 8. Signature Curved Front X-BOT Visor & Full-Width Horizontal Starlight LED Bar */}
+      <mesh geometry={frontVisorGeo}>
+        <meshPhysicalMaterial color="#06070a" roughness={0.06} metalness={0.3} clearcoat={1} />
+      </mesh>
+      <mesh geometry={frontDrlGeo}>
         <meshStandardMaterial
           color={lightsOn ? '#ffffff' : '#64748b'}
-          emissive="#e8f4ff"
-          emissiveIntensity={drlIntensity}
+          emissive="#edf6ff"
+          emissiveIntensity={drlGlow}
           toneMapped={false}
         />
       </mesh>
 
-      {/* Signature Front Outer Vertical Blade DRLs (Left & Right) */}
+      {/* Illuminated White X-Emblem on Nose Hood */}
+      <group position={[-2.34, 0.625, 0]} rotation={[0, 0, 0.22]}>
+        <mesh rotation={[0, 0.65, 0]}>
+          <boxGeometry args={[0.13, 0.01, 0.022]} />
+          <meshStandardMaterial
+            color="#ffffff"
+            emissive="#e2eeff"
+            emissiveIntensity={lightsOn ? 1.8 : 0.1}
+            toneMapped={false}
+          />
+        </mesh>
+        <mesh rotation={[0, -0.65, 0]}>
+          <boxGeometry args={[0.13, 0.01, 0.022]} />
+          <meshStandardMaterial
+            color="#ffffff"
+            emissive="#e2eeff"
+            emissiveIntensity={lightsOn ? 1.8 : 0.1}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
+
+      {/* Left & Right Front Corner Blade DRLs, Fender Vents, Mirrors & Flush Handles */}
       {([-1, 1] as const).map((side) => (
-        <group key={`front-blade-${side}`}>
-          {/* Vertical / raked front DRL blade */}
+        <group key={`side-trim-${side}`}>
+          {/* Front Outer Lower Vertical DRL Blade */}
           <mesh
-            position={[-2.42, 0.365, side * 0.725]}
-            rotation={[side * 0.08, side * 0.25, -0.18]}
+            position={[-2.465, 0.37, side * 0.79]}
+            rotation={[side * 0.1, side * 0.3, -0.18]}
           >
-            <boxGeometry args={[0.018, 0.22, 0.022]} />
+            <boxGeometry args={[0.022, 0.24, 0.024]} />
             <meshStandardMaterial
               color={lightsOn ? '#ffffff' : '#64748b'}
-              emissive="#e8f4ff"
-              emissiveIntensity={drlIntensity}
+              emissive="#edf6ff"
+              emissiveIntensity={drlGlow}
               toneMapped={false}
             />
           </mesh>
-          {/* Gloss-black hood-edge slash accent (matches photo!) */}
+          {/* Front Outer Upper DRL Blade climbing up hood seam */}
           <mesh
-            position={[-1.68, 0.725, side * 0.79]}
-            rotation={[side * 0.05, side * 0.12, 0.17]}
+            position={[-2.30, 0.59, side * 0.79]}
+            rotation={[side * 0.05, side * 0.18, 0.38]}
           >
-            <boxGeometry args={[1.42, 0.022, 0.042]} />
-            <meshPhysicalMaterial color="#090b0f" roughness={0.12} metalness={0.4} clearcoat={1} />
+            <boxGeometry args={[0.28, 0.022, 0.024]} />
+            <meshStandardMaterial
+              color={lightsOn ? '#ffffff' : '#64748b'}
+              emissive="#edf6ff"
+              emissiveIntensity={drlGlow}
+              toneMapped={false}
+            />
           </mesh>
-          {/* Front fender vertical aero breather vent */}
-          <mesh position={[-0.96, 0.56, side * 0.962]} rotation={[0, 0, -0.06]}>
-            <boxGeometry args={[0.05, 0.26, 0.025]} />
-            <meshPhysicalMaterial color="#090b0f" roughness={0.16} metalness={0.4} clearcoat={0.9} />
+          {/* Recessed Matrix LED Headlamp Modules */}
+          <mesh position={[-2.48, 0.465, side * 0.54]}>
+            <boxGeometry args={[0.024, 0.032, 0.30]} />
+            <meshStandardMaterial
+              color={lightsOn ? '#f8fbff' : '#334155'}
+              emissive="#dbeafe"
+              emissiveIntensity={lightsOn ? 1.8 : 0.05}
+              toneMapped={false}
+            />
           </mesh>
-          {/* Frameless Black Aero Side Mirror */}
-          <group position={[-0.54, 0.89, side * 0.98]}>
-            <mesh position={[0.02, -0.04, -side * 0.07]} rotation={[0, 0, -0.3]}>
-              <boxGeometry args={[0.07, 0.03, 0.11]} />
-              <meshPhysicalMaterial color="#0b0d12" roughness={0.15} metalness={0.45} clearcoat={1} />
+          {/* Front Fender Vertical Gloss-Black Aero Breather Vent */}
+          <mesh position={[-0.95, 0.58, side * 0.972]} rotation={[0, 0, -0.05]}>
+            <boxGeometry args={[0.068, 0.28, 0.026]} />
+            <meshPhysicalMaterial color="#080a0e" roughness={0.14} metalness={0.45} clearcoat={1} />
+          </mesh>
+          {/* Gloss-Black Aero Side Mirror */}
+          <group position={[-0.58, 0.905, side * 1.015]}>
+            <mesh position={[0.03, -0.045, -side * 0.08]} rotation={[0, 0, -0.35]}>
+              <boxGeometry args={[0.075, 0.032, 0.13]} />
+              <meshPhysicalMaterial color="#0a0c12" roughness={0.12} metalness={0.45} clearcoat={1} />
             </mesh>
             <mesh>
-              <boxGeometry args={[0.17, 0.085, 0.13]} />
-              <meshPhysicalMaterial color="#0b0d12" roughness={0.12} metalness={0.45} clearcoat={1} />
+              <boxGeometry args={[0.18, 0.082, 0.14]} />
+              <meshPhysicalMaterial color="#0a0c12" roughness={0.1} metalness={0.45} clearcoat={1} />
             </mesh>
           </group>
-          {/* Flush Door Handles (Front & Rear) */}
-          <mesh position={[-0.06, 0.76, side * 0.966]}>
-            <boxGeometry args={[0.17, 0.024, 0.012]} />
-            <meshStandardMaterial color="#8d96a6" metalness={0.85} roughness={0.22} />
+          {/* Flush Silver Door Handles */}
+          <mesh position={[-0.08, 0.77, side * 0.962]}>
+            <boxGeometry args={[0.18, 0.024, 0.016]} />
+            <meshStandardMaterial color="#8f98a8" metalness={0.88} roughness={0.22} />
           </mesh>
-          <mesh position={[0.78, 0.79, side * 0.975]}>
-            <boxGeometry args={[0.16, 0.024, 0.012]} />
-            <meshStandardMaterial color="#8d96a6" metalness={0.85} roughness={0.22} />
+          <mesh position={[0.80, 0.81, side * 0.978]}>
+            <boxGeometry args={[0.17, 0.024, 0.016]} />
+            <meshStandardMaterial color="#8f98a8" metalness={0.88} roughness={0.22} />
           </mesh>
         </group>
       ))}
 
-      {/* Nose X-Emblem */}
-      <group position={[-2.35, 0.578, 0]} rotation={[0, 0, 0.28]}>
-        <mesh rotation={[0, 0.65, 0]}>
-          <boxGeometry args={[0.11, 0.008, 0.018]} />
-          <meshStandardMaterial color="#1f2430" metalness={0.9} roughness={0.18} />
-        </mesh>
-        <mesh rotation={[0, -0.65, 0]}>
-          <boxGeometry args={[0.11, 0.008, 0.018]} />
-          <meshStandardMaterial color="#1f2430" metalness={0.9} roughness={0.18} />
-        </mesh>
-      </group>
-
-      {/* Rear Signature Full-Width Slim Red LED Taillight Bar + Bifurcated Side Blades */}
-      <mesh position={[2.465, 0.80, 0]}>
-        <boxGeometry args={[0.05, 0.068, 1.48]} />
-        <meshPhysicalMaterial color="#08090c" roughness={0.08} clearcoat={1} />
+      {/* 9. Signature Rear Face: Full-Width Red LED Bar + Upper/Lower Y-Blades */}
+      <mesh position={[2.485, 0.80, 0]}>
+        <boxGeometry args={[0.058, 0.082, 1.58]} />
+        <meshPhysicalMaterial color="#08090d" roughness={0.08} clearcoat={1} />
       </mesh>
-      <mesh position={[2.492, 0.805, 0]}>
-        <boxGeometry args={[0.016, 0.022, 1.45]} />
+      <mesh position={[2.518, 0.806, 0]}>
+        <boxGeometry args={[0.018, 0.024, 1.56]} />
         <meshStandardMaterial
-          color={lightsOn ? '#ff2a4b' : '#581c24'}
+          color={lightsOn ? '#ff2442' : '#581c24'}
           emissive="#ff1744"
-          emissiveIntensity={tailIntensity}
+          emissiveIntensity={tailGlow}
           toneMapped={false}
         />
       </mesh>
       {([-1, 1] as const).map((side) => (
-        <mesh
-          key={`rear-blade-${side}`}
-          position={[2.455, 0.72, side * 0.725]}
-          rotation={[side * -0.06, side * -0.18, 0.12]}
-        >
-          <boxGeometry args={[0.018, 0.17, 0.022]} />
-          <meshStandardMaterial
-            color={lightsOn ? '#ff2a4b' : '#581c24'}
-            emissive="#ff1744"
-            emissiveIntensity={tailIntensity}
-            toneMapped={false}
-          />
-        </mesh>
+        <group key={`rear-y-${side}`}>
+          <mesh
+            position={[2.475, 0.67, side * 0.79]}
+            rotation={[side * -0.08, side * -0.22, 0.22]}
+          >
+            <boxGeometry args={[0.02, 0.26, 0.022]} />
+            <meshStandardMaterial
+              color={lightsOn ? '#ff2442' : '#581c24'}
+              emissive="#ff1744"
+              emissiveIntensity={tailGlow}
+              toneMapped={false}
+            />
+          </mesh>
+          <mesh
+            position={[2.38, 0.87, side * 0.77]}
+            rotation={[side * -0.05, side * -0.15, -0.45]}
+          >
+            <boxGeometry args={[0.22, 0.02, 0.022]} />
+            <meshStandardMaterial
+              color={lightsOn ? '#ff2442' : '#581c24'}
+              emissive="#ff1744"
+              emissiveIntensity={tailGlow}
+              toneMapped={false}
+            />
+          </mesh>
+        </group>
       ))}
 
-      {/* Active Electric Rear Aero Spoiler (smoothly animated!) */}
-      <group ref={wingRef} position={[2.24, 0.945, 0]}>
+      {/* 10. Active Electric Rear Aero Spoiler (animated via Wing toggle) */}
+      <group ref={wingRef} position={[2.26, 0.945, 0]}>
         <mesh castShadow>
-          <boxGeometry args={[0.22, 0.022, 1.34]} />
-          <meshPhysicalMaterial color="#0c0e13" roughness={0.14} metalness={0.5} clearcoat={1} />
+          <boxGeometry args={[0.24, 0.024, 1.40]} />
+          <meshPhysicalMaterial color="#0b0d13" roughness={0.12} metalness={0.5} clearcoat={1} />
         </mesh>
-        {/* Dual wing struts */}
-        {([-0.42, 0.42] as const).map((z) => (
+        {([-0.44, 0.44] as const).map((z) => (
           <mesh key={z} position={[-0.02, -0.055, z]}>
-            <boxGeometry args={[0.06, 0.11, 0.028]} />
-            <meshStandardMaterial color="#11141b" metalness={0.7} roughness={0.28} />
+            <boxGeometry args={[0.06, 0.11, 0.03]} />
+            <meshStandardMaterial color="#11141c" metalness={0.7} roughness={0.28} />
           </mesh>
         ))}
       </group>
 
-      {/* Rear Gloss-Black Aero Diffuser */}
-      <mesh position={[2.35, 0.30, 0]}>
-        <boxGeometry args={[0.24, 0.17, 1.50]} />
-        <meshPhysicalMaterial color="#090b0f" roughness={0.25} metalness={0.4} clearcoat={0.7} />
+      {/* 11. Rear Gloss-Black Lower Diffuser + Vertical Aero Fins */}
+      <mesh position={[2.37, 0.31, 0]}>
+        <boxGeometry args={[0.26, 0.18, 1.56]} />
+        <meshPhysicalMaterial color="#090b10" roughness={0.22} metalness={0.4} clearcoat={0.75} />
       </mesh>
-      {[-0.45, -0.15, 0.15, 0.45].map((z) => (
-        <mesh key={z} position={[2.45, 0.25, z]}>
-          <boxGeometry args={[0.08, 0.11, 0.022]} />
-          <meshStandardMaterial color="#181c24" metalness={0.5} roughness={0.3} />
+      {[-0.48, -0.16, 0.16, 0.48].map((z) => (
+        <mesh key={z} position={[2.48, 0.255, z]}>
+          <boxGeometry args={[0.09, 0.12, 0.024]} />
+          <meshStandardMaterial color="#1a1f29" metalness={0.55} roughness={0.28} />
         </mesh>
       ))}
 
-      {/* 4 Wheels with EXACT 4-Spoke X-Shaped "菜刀" Cleaver Rims */}
-      <XpengCleaverWheel position={[-1.48, 0.365, 0.88]} side={1} bladeGeo={bladeGeo} />
-      <XpengCleaverWheel position={[-1.48, 0.365, -0.88]} side={-1} bladeGeo={bladeGeo} />
-      <XpengCleaverWheel position={[1.52, 0.365, 0.88]} side={1} bladeGeo={bladeGeo} />
-      <XpengCleaverWheel position={[1.52, 0.365, -0.88]} side={-1} bladeGeo={bladeGeo} />
+      {/* 12. Four 20" Sport Wheels with EXACT 4-Spoke X-Shaped "菜刀" Cleaver Blades */}
+      <XpengFourSpokeXWheel position={[-1.50, 0.365, 0.855]} side={1} spokeGeo={spokeGeo} />
+      <XpengFourSpokeXWheel position={[-1.50, 0.365, -0.855]} side={-1} spokeGeo={spokeGeo} />
+      <XpengFourSpokeXWheel position={[1.50, 0.365, 0.855]} side={1} spokeGeo={spokeGeo} />
+      <XpengFourSpokeXWheel position={[1.50, 0.365, -0.855]} side={-1} spokeGeo={spokeGeo} />
     </group>
   );
 }
@@ -637,7 +798,7 @@ function CameraController({
 
   useEffect(() => {
     if (resetTrigger === 0) return;
-    camera.position.set(-4.35, 1.48, 3.65);
+    camera.position.set(-5.15, 1.52, 4.15);
     if (controlsRef.current) {
       controlsRef.current.target.set(0, 0.56, 0);
       controlsRef.current.update();
@@ -651,13 +812,13 @@ function CameraController({
       enablePan={false}
       enableZoom={true}
       minDistance={3.4}
-      maxDistance={8.4}
-      minPolarAngle={0.22}
+      maxDistance={8.5}
+      minPolarAngle={0.2}
       maxPolarAngle={Math.PI / 2 - 0.04}
       enableDamping
       dampingFactor={0.055}
       autoRotate={autoRotate && !userInteracting}
-      autoRotateSpeed={0.65}
+      autoRotateSpeed={0.6}
       onStart={() => setUserInteracting(true)}
       onEnd={() => setUserInteracting(false)}
     />
@@ -675,84 +836,99 @@ export default function CarScene({
     <Canvas
       shadows
       dpr={[1, 2]}
-      camera={{ position: [-4.35, 1.48, 3.65], fov: 32, near: 0.1, far: 100 }}
-      gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.12 }}
+      camera={{ position: [-5.15, 1.52, 4.15], fov: 32, near: 0.1, far: 100 }}
+      gl={{
+        antialias: true,
+        alpha: true,
+        toneMapping: THREE.ACESFilmicToneMapping,
+        toneMappingExposure: 1.18,
+      }}
       style={{ background: 'transparent', width: '100%', height: '100%', touchAction: 'none' }}
     >
       <Suspense fallback={null}>
-        <ambientLight intensity={isDark ? 0.35 : 0.72} />
+        <ambientLight intensity={isDark ? 0.52 : 0.88} />
         <spotLight
-          position={[-5, 8, 5]}
-          angle={0.42}
+          position={[-5.5, 8.5, 5.5]}
+          angle={0.44}
           penumbra={0.9}
-          intensity={isDark ? 2.4 : 1.8}
+          intensity={isDark ? 2.8 : 2.1}
           castShadow
           shadow-mapSize={[1024, 1024]}
           shadow-bias={-0.0002}
         />
         <directionalLight
-          position={[5, 4, -4]}
-          intensity={isDark ? 1.15 : 0.9}
-          color={isDark ? '#bcd4ff' : '#ffffff'}
+          position={[5.5, 4.5, -4.5]}
+          intensity={isDark ? 1.55 : 1.15}
+          color={isDark ? '#cfe2ff' : '#ffffff'}
+        />
+        <directionalLight
+          position={[0, 3.5, 6]}
+          intensity={isDark ? 0.9 : 0.75}
+          color="#e8eef8"
         />
 
-        <XpengNextP7Model lightsOn={lightsOn} wingUp={wingUp} />
+        <XpengNextP7StarlightSilver lightsOn={lightsOn} wingUp={wingUp} />
 
-        {/* Subtle glossy turntable floor reflection ring */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow>
-          <ringGeometry args={[2.52, 2.55, 72]} />
+        {/* Precision studio turntable ring */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]}>
+          <ringGeometry args={[2.56, 2.59, 80]} />
           <meshBasicMaterial
-            color={isDark ? '#38bdf8' : '#0f172a'}
+            color={isDark ? '#60a5fa' : '#0f172a'}
             transparent
-            opacity={isDark ? 0.18 : 0.12}
+            opacity={isDark ? 0.22 : 0.12}
           />
         </mesh>
 
         <ContactShadows
           position={[0, 0.004, 0]}
-          opacity={isDark ? 0.85 : 0.42}
-          scale={9.5}
-          blur={1.85}
+          opacity={isDark ? 0.85 : 0.45}
+          scale={9.6}
+          blur={1.8}
           far={2.6}
-          color={isDark ? '#020409' : '#0f172a'}
+          color={isDark ? '#02040a' : '#0f172a'}
         />
 
-        {/* Studio Softbox HDRI Lightformers for realistic liquid-silver car paint reflections */}
+        {/* High-craft automotive studio HDRI Lightformers */}
         <Environment resolution={256} frames={1}>
-          {/* Main overhead keynote strip */}
           <Lightformer
             form="rect"
-            intensity={isDark ? 3.2 : 2.6}
+            intensity={isDark ? 3.8 : 3.0}
             position={[0, 5.5, 0]}
             rotation={[Math.PI / 2, 0, 0]}
-            scale={[9, 2.2, 1]}
+            scale={[10, 2.6, 1]}
             color="#ffffff"
           />
-          {/* Front-left cool rim strip */}
           <Lightformer
             form="rect"
-            intensity={isDark ? 2.2 : 1.5}
-            position={[-6, 2.2, 4]}
+            intensity={isDark ? 2.8 : 2.0}
+            position={[-6, 2.2, 4.5]}
             rotation={[0, Math.PI / 3, 0]}
-            scale={[6, 1.2, 1]}
-            color="#dbeafe"
+            scale={[7, 1.5, 1]}
+            color="#e0eeff"
           />
-          {/* Rear-right titanium accent strip */}
           <Lightformer
             form="rect"
-            intensity={isDark ? 1.8 : 1.4}
-            position={[6, 2.4, -4]}
+            intensity={isDark ? 2.4 : 1.8}
+            position={[6, 2.4, -4.5]}
             rotation={[0, -Math.PI / 3, 0]}
-            scale={[6, 1.0, 1]}
-            color={isDark ? '#93c5fd' : '#f1f5f9'}
+            scale={[7, 1.3, 1]}
+            color="#d8e6ff"
           />
-          {/* Side horizon fill */}
           <Lightformer
-            form="ring"
-            intensity={isDark ? 1.1 : 1.6}
-            position={[0, 1.5, 7]}
-            scale={6}
-            color="#ffffff"
+            form="rect"
+            intensity={isDark ? 1.8 : 2.0}
+            position={[0, 1.1, 7.5]}
+            rotation={[0, Math.PI, 0]}
+            scale={[12, 0.9, 1]}
+            color="#f1f5f9"
+          />
+          <Lightformer
+            form="rect"
+            intensity={isDark ? 1.8 : 2.0}
+            position={[0, 1.1, -7.5]}
+            rotation={[0, 0, 0]}
+            scale={[12, 0.9, 1]}
+            color="#f1f5f9"
           />
         </Environment>
 
