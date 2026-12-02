@@ -1,257 +1,175 @@
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "../../i18n/utils";
-import { externalServices } from "../../lib/externalServices";
+import type L from "leaflet";
+import "leaflet/dist/leaflet.css";
 
 interface MapCardProps {
-  lang: string;
+  lang: "zh" | "en";
   isDark: boolean;
 }
 
-type MapboxModule = {
-  accessToken: string;
-  Map: new (options: Record<string, unknown>) => MapboxMap;
+const GUANGZHOU_COORDS: [number, number] = [23.1291, 113.2644];
+
+const TILE_URLS = {
+  dark: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+  light: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
 };
 
-type MapboxMap = {
-  addControl: (control: unknown, position?: string) => void;
-  getContainer: () => HTMLElement;
-  on: (
-    event: string,
-    handler: (event?: { error?: { status?: number } }) => void,
-  ) => void;
-  off: (
-    event: string,
-    handler: (event?: { error?: { status?: number } }) => void,
-  ) => void;
-  remove: () => void;
-  resize: () => void;
-  setStyle: (style: string) => void;
-  touchZoomRotate: {
-    disableRotation: () => void;
-  };
-};
-
-declare global {
-  interface Window {
-    mapboxgl?: MapboxModule;
-  }
+function formatGuangzhouTime(): string {
+  const now = new Date();
+  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+  const gz = new Date(utc + 8 * 3600000);
+  const hh = String(gz.getHours()).padStart(2, "0");
+  const mm = String(gz.getMinutes()).padStart(2, "0");
+  const ss = String(gz.getSeconds()).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
 }
 
-const MAPBOX_VERSION = "3.18.0";
-const MAPBOX_SCRIPT_URL = `https://api.mapbox.com/mapbox-gl-js/v${MAPBOX_VERSION}/mapbox-gl.js`;
-const MAPBOX_CSS_URL = `https://api.mapbox.com/mapbox-gl-js/v${MAPBOX_VERSION}/mapbox-gl.css`;
-const GUANGZHOU_CENTER: [number, number] = [113.2644, 23.1291];
-
-let mapboxLoader: Promise<MapboxModule> | null = null;
-
-const ensureMapboxCss = () => {
-  if (document.getElementById("mapbox-gl-css")) return;
-
-  const link = document.createElement("link");
-  link.id = "mapbox-gl-css";
-  link.rel = "stylesheet";
-  link.href = MAPBOX_CSS_URL;
-  document.head.appendChild(link);
-};
-
-const loadMapbox = async () => {
-  if (typeof window === "undefined") {
-    throw new Error("Mapbox can only be loaded in the browser.");
-  }
-
-  ensureMapboxCss();
-
-  if (window.mapboxgl) {
-    return window.mapboxgl;
-  }
-
-  if (mapboxLoader) {
-    return mapboxLoader;
-  }
-
-  mapboxLoader = new Promise<MapboxModule>((resolve, reject) => {
-    const existingScript = document.querySelector<HTMLScriptElement>(
-      'script[data-mapbox-gl="true"]',
-    );
-
-    const handleLoad = () => {
-      if (window.mapboxgl) {
-        resolve(window.mapboxgl);
-        return;
-      }
-
-      reject(new Error("Mapbox loaded without exposing window.mapboxgl."));
-    };
-
-    const handleError = () => {
-      reject(new Error("Failed to load Mapbox GL JS."));
-    };
-
-    if (existingScript) {
-      existingScript.addEventListener("load", handleLoad, { once: true });
-      existingScript.addEventListener("error", handleError, { once: true });
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = MAPBOX_SCRIPT_URL;
-    script.async = true;
-    script.dataset.mapboxGl = "true";
-    script.addEventListener("load", handleLoad, { once: true });
-    script.addEventListener("error", handleError, { once: true });
-    document.body.appendChild(script);
-  }).catch((error) => {
-    mapboxLoader = null;
-    throw error;
-  });
-
-  return mapboxLoader;
-};
-
 export default function MapCard({ lang, isDark }: MapCardProps) {
-  const t = useTranslations(lang);
-  const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstance = useRef<MapboxMap | null>(null);
-  const styleRef = useRef(
-    isDark
-      ? externalServices.mapbox.darkStyle
-      : externalServices.mapbox.lightStyle,
-  );
-  const [status, setStatus] = useState<
-    "loading" | "ready" | "missing-token" | "error"
-  >(externalServices.mapbox.token ? "loading" : "missing-token");
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const [clock, setClock] = useState<string>(() => formatGuangzhouTime());
+  const [mapReady, setMapReady] = useState(false);
 
   useEffect(() => {
-    if (!externalServices.mapbox.token) {
-      setStatus("missing-token");
-      return;
-    }
-
-    setStatus("loading");
-
-    if (!mapRef.current || mapInstance.current) {
-      return;
-    }
-
-    let cancelled = false;
-
-    const mountMap = async () => {
-      try {
-        const mapboxgl = await loadMapbox();
-        if (cancelled || !mapRef.current || mapInstance.current) return;
-
-        mapboxgl.accessToken = externalServices.mapbox.token;
-        styleRef.current = isDark
-          ? externalServices.mapbox.darkStyle
-          : externalServices.mapbox.lightStyle;
-
-        const map = new mapboxgl.Map({
-          container: mapRef.current,
-          style: styleRef.current,
-          center: GUANGZHOU_CENTER,
-          zoom: 10.8,
-          pitch: 34,
-          bearing: -18,
-          antialias: true,
-          attributionControl: false,
-          cooperativeGestures: false,
-        });
-
-        const handleLoad = () => {
-          if (cancelled) return;
-
-          map.resize();
-          setStatus("ready");
-        };
-
-        const handleError = (event?: { error?: { status?: number } }) => {
-          if (cancelled) return;
-
-          if (event?.error?.status === 401 || event?.error?.status === 403) {
-            setStatus("error");
-          }
-        };
-
-        map.on("load", handleLoad);
-        map.on("error", handleError);
-        map.touchZoomRotate.disableRotation();
-
-        mapInstance.current = map;
-      } catch (error) {
-        console.error("Failed to initialize Mapbox map:", error);
-        if (!cancelled) {
-          setStatus("error");
-        }
-      }
-    };
-
-    mountMap();
-
-    const handleResize = () => {
-      mapInstance.current?.resize();
-    };
-
-    window.addEventListener("resize", handleResize);
-
-    return () => {
-      cancelled = true;
-      window.removeEventListener("resize", handleResize);
-      mapInstance.current?.remove();
-      mapInstance.current = null;
-    };
+    const timer = window.setInterval(() => {
+      setClock(formatGuangzhouTime());
+    }, 1000);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
-    const nextStyle = isDark
-      ? externalServices.mapbox.darkStyle
-      : externalServices.mapbox.lightStyle;
+    if (!containerRef.current || mapRef.current) return;
+    let cancelled = false;
 
-    if (styleRef.current === nextStyle) return;
+    const initLeaflet = async () => {
+      const leaflet = (await import("leaflet")).default;
+      if (cancelled || !containerRef.current || mapRef.current) return;
 
-    styleRef.current = nextStyle;
-    mapInstance.current?.setStyle(nextStyle);
+      const map = leaflet.map(containerRef.current, {
+        center: GUANGZHOU_COORDS,
+        zoom: 12,
+        minZoom: 4,
+        maxZoom: 17,
+        zoomControl: false,
+        attributionControl: false,
+        scrollWheelZoom: true,
+      });
+
+      const layer = leaflet
+        .tileLayer(isDark ? TILE_URLS.dark : TILE_URLS.light, {
+          subdomains: "abcd",
+          maxZoom: 19,
+        })
+        .addTo(map);
+
+      const pulseIcon = leaflet.divIcon({
+        className: "rover-map-marker",
+        html: `
+          <div class="rover-pin-wrap">
+            <span class="rover-pin-ring"></span>
+            <span class="rover-pin-ring rover-pin-ring-2"></span>
+            <span class="rover-pin-core"></span>
+          </div>
+        `,
+        iconSize: [44, 44],
+        iconAnchor: [22, 22],
+      });
+
+      leaflet.marker(GUANGZHOU_COORDS, { icon: pulseIcon, interactive: false }).addTo(map);
+
+      mapRef.current = map;
+      tileLayerRef.current = layer;
+      setMapReady(true);
+
+      // Ensure crisp tiles after Bento entry animation finishes
+      window.setTimeout(() => {
+        map.invalidateSize();
+      }, 350);
+    };
+
+    initLeaflet();
+
+    return () => {
+      cancelled = true;
+      mapRef.current?.remove();
+      mapRef.current = null;
+      tileLayerRef.current = null;
+    };
+  }, []);
+
+  // Swap CartoDB basemap tiles smoothly on Light/Dark theme switch
+  useEffect(() => {
+    if (!tileLayerRef.current) return;
+    tileLayerRef.current.setUrl(isDark ? TILE_URLS.dark : TILE_URLS.light);
   }, [isDark]);
 
-  return (
-    <div className="relative h-full w-full overflow-hidden rounded-2xl">
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(circle at top, rgba(56,189,248,0.18), transparent 42%), linear-gradient(160deg, rgba(15,23,42,0.08), rgba(99,102,241,0.06))",
-        }}
-      />
+  const handleRecenter = () => {
+    mapRef.current?.flyTo(GUANGZHOU_COORDS, 12, { duration: 0.7 });
+  };
 
+  return (
+    <div className="relative h-full w-full min-h-[270px] overflow-hidden rounded-[22px]">
+      {/* Live Interactive Free Leaflet Map */}
       <div
-        ref={mapRef}
-        className={`absolute inset-0 transition-opacity duration-500 ${
-          status === "ready" ? "opacity-100" : "opacity-0"
+        ref={containerRef}
+        className={`absolute inset-0 z-0 transition-opacity duration-500 ${
+          mapReady ? "opacity-100" : "opacity-0"
         }`}
       />
 
-      {status !== "ready" && (
-        <div className="absolute inset-0 overflow-hidden">
-          <div
-            className="absolute inset-0 opacity-80"
-            style={{
-              backgroundImage:
-                "linear-gradient(rgba(148,163,184,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.14) 1px, transparent 1px)",
-              backgroundSize: "26px 26px",
-            }}
-          />
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(59,130,246,0.2),transparent_38%)]" />
-          <div className="absolute left-1/2 top-[44%] h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/70 bg-white/55 backdrop-blur-sm shadow-[0_18px_34px_rgba(37,99,235,0.2)] dark:border-slate-700 dark:bg-slate-950/55">
-            <div className="absolute inset-3 rounded-full bg-[var(--color-accent)]/20" />
-            <div className="absolute inset-[18px] rounded-full bg-[var(--color-accent)]" />
+      {/* Soft edge vignette so overlays stay crystal clear */}
+      <div
+        className="pointer-events-none absolute inset-0 z-[2]"
+        style={{
+          background: isDark
+            ? "linear-gradient(180deg, rgba(11,13,17,0.68) 0%, rgba(11,13,17,0.06) 36%, rgba(11,13,17,0.08) 62%, rgba(11,13,17,0.82) 100%)"
+            : "linear-gradient(180deg, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.04) 36%, rgba(255,255,255,0.06) 62%, rgba(255,255,255,0.86) 100%)",
+        }}
+      />
+
+      {/* Top HUD: Label + Live Guangzhou Clock */}
+      <div className="pointer-events-none absolute inset-x-4 top-4 z-10 flex items-center justify-between">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] px-2.5 py-1 font-mono text-[10.5px] font-medium tracking-wider text-[var(--ink-secondary)] backdrop-blur-md">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+          {lang === "zh" ? "实时坐标" : "LOCATION"}
+        </span>
+        <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--ink-secondary)] backdrop-blur-md">
+          {clock} UTC+8
+        </span>
+      </div>
+
+      {/* Bottom HUD: City Name + Recenter Button */}
+      <div className="pointer-events-none absolute inset-x-4 bottom-4 z-10 flex items-end justify-between gap-2">
+        <div>
+          <div className="text-[17px] font-semibold tracking-tight text-[var(--ink-primary)]">
+            {lang === "zh" ? "广州 · 珠江之畔" : "Guangzhou, China"}
+          </div>
+          <div className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
+            23.1291° N, 113.2644° E
           </div>
         </div>
-      )}
-
-      <div className="pointer-events-none absolute bottom-3 left-3 z-10">
-        <div className="flex items-center gap-1.5 rounded-full border border-white/50 bg-white/80 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:bg-slate-950/65 dark:text-slate-300">
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-          {t("bento.location")}
-        </div>
+        <button
+          type="button"
+          onClick={handleRecenter}
+          title={lang === "zh" ? "回到广州中心" : "Recenter Guangzhou"}
+          aria-label="Recenter map"
+          className="pointer-events-auto flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] text-[var(--ink-secondary)] backdrop-blur-md transition-all hover:scale-105 hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+          </svg>
+        </button>
       </div>
     </div>
   );

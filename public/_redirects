@@ -1,5 +1,10 @@
-# Root → default locale (English), instant 302 so no "redirect" flash
-/   /en/   302
-/about   /en/about   302
-/projects   /en/projects   302
-/friends   /en/friends   302
+# Redirect legacy sub-pages to the unified single-page homepage
+/about   /   301
+/projects   /   301
+/friends   /   301
+/en/about   /en/   301
+/en/projects   /en/   301
+/en/friends   /en/   301
+/zh-CN/about   /zh-CN/   301
+/zh-CN/projects   /zh-CN/   301
+/zh-CN/friends   /zh-CN/   301

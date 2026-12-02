@@ -1,7 +1,4 @@
 ---
-import { ViewTransitions } from 'astro:transitions';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer.astro';
 import '../styles/global.css';
 
 interface Props {
@@ -10,16 +7,15 @@ interface Props {
   lang?: string;
 }
 
-const { 
-  title = 'Rover — Developer & Designer', 
-  description = 'Personal portfolio of Rover, a developer and designer who builds beautiful things on the web.',
-  lang = 'zh-CN'
+const {
+  title = 'Rover — Software Engineer',
+  description = 'Personal homepage of Rover (@rover1024), Software Engineer based in Guangzhou.',
+  lang = 'zh-CN',
 } = Astro.props;
-const currentPath = Astro.url.pathname;
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -27,37 +23,32 @@ const currentPath = Astro.url.pathname;
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
 
-    <!-- Google Fonts -->
+    <!-- Typography: Inter + JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
 
-    <!-- Theme init script (prevent FOUC) -->
+    <!-- Prevent theme FOUC (defaults to Obsidian Dark, respects saved preference) -->
     <script is:inline>
-      (function() {
-        const theme = localStorage.getItem('theme') || 'system';
+      (function () {
+        const stored = localStorage.getItem('theme');
         const root = document.documentElement;
-        if (theme === 'dark') {
+        if (stored === 'light') {
+          root.classList.remove('dark');
+          root.classList.add('light');
+        } else {
           root.classList.add('dark');
           root.classList.remove('light');
-        } else if (theme === 'light') {
-          root.classList.add('light');
-          root.classList.remove('dark');
-        } else {
-          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          root.classList.toggle('dark', prefersDark);
-          root.classList.toggle('light', !prefersDark);
         }
       })();
     </script>
-
-    <ViewTransitions />
   </head>
-  <body class="min-h-screen flex flex-col">
-    <Navbar currentPath={currentPath} lang={lang} client:load />
-    <main class="flex-1" transition:animate="fade">
+  <body class="min-h-screen antialiased">
+    <main>
       <slot />
     </main>
-    <Footer lang={lang} />
   </body>
 </html>

@@ -14,17 +14,6 @@ const readEnv = (value: string | undefined, fallback = '') => {
 
 export const externalServices = {
   github: {
-    username: readEnv(import.meta.env.PUBLIC_GITHUB_USERNAME, 'rover0'),
-  },
-  mapbox: {
-    token: readEnv(import.meta.env.PUBLIC_MAPBOX_TOKEN),
-    lightStyle: readEnv(
-      import.meta.env.PUBLIC_MAPBOX_LIGHT_STYLE,
-      'mapbox://styles/mapbox/streets-v12',
-    ),
-    darkStyle: readEnv(
-      import.meta.env.PUBLIC_MAPBOX_DARK_STYLE,
-      'mapbox://styles/mapbox/dark-v11',
-    ),
+    username: readEnv(import.meta.env.PUBLIC_GITHUB_USERNAME, 'rover1024'),
   },
 };
