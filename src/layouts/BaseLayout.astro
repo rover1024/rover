@@ -15,7 +15,7 @@ const {
 ---
 
 <!doctype html>
-<html lang={lang} class="dark">
+<html lang={lang} class="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -31,18 +31,15 @@ const {
       rel="stylesheet"
     />
 
-    <!-- Prevent theme FOUC (defaults to Obsidian Dark, respects saved preference) -->
+    <!-- Apply the saved preference before the first paint. -->
     <script is:inline>
       (function () {
         const stored = localStorage.getItem('theme');
         const root = document.documentElement;
-        if (stored === 'light') {
-          root.classList.remove('dark');
-          root.classList.add('light');
-        } else {
-          root.classList.add('dark');
-          root.classList.remove('light');
-        }
+        const dark = stored === 'dark' ||
+          (stored === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        root.classList.toggle('dark', dark);
+        root.classList.toggle('light', !dark);
       })();
     </script>
   </head>

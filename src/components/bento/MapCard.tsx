@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type L from "leaflet";
+import type { mapLayers, MapStyle } from "../../lib/mapTiles";
 import "leaflet/dist/leaflet.css";
 
 interface MapCardProps {
@@ -9,16 +10,11 @@ interface MapCardProps {
 
 type MapMode = "satellite" | "street";
 
-// Guangzhou Zhujiang New Town / Pearl River core (Canton Tower & Haixinsha)
-const GUANGZHOU_COORDS: [number, number] = [23.1195, 113.3212];
-
-// Free, high-speed, zero-token tile servers verified HTTP 200 in China & globally
-const TILE_SOURCES = {
-  satelliteBase: "https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}",
-  satelliteLabels: "https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}",
-  streetZh: "https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=2&style=8&x={x}&y={y}&z={z}",
-  streetEn: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
-};
+// Swasey Hall, Guangzhou South Campus (OpenStreetMap way 301319540).
+const CAMPUS_WGS84 = [23.09826, 113.29275] as const;
+// Amap renders the same landmark in GCJ-02 on its satellite and street layers.
+const CAMPUS_AMAP: [number, number] = [23.09560, 113.29811];
+const CAMPUS_ZOOM = 16;
 
 function formatGuangzhouTime(): string {
   const now = new Date();
@@ -32,10 +28,11 @@ function formatGuangzhouTime(): string {
 
 export default function MapCard({ lang, isDark }: MapCardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<L.Map | null>(null);
-  const layersRef = useRef<L.TileLayer[]>([]);
-  const leafletRef = useRef<typeof L | null>(null);
+  const [view, setView] = useState<{ map: L.Map; layers: typeof mapLayers } | null>(null);
+  const [retry, setRetry] = useState(0);
+  const [incomplete, setIncomplete] = useState(false);
   const [mapMode, setMapMode] = useState<MapMode>("satellite");
+  const style: MapStyle = mapMode === "satellite" ? "satellite" : lang === "zh" ? "streetZh" : "streetEn";
   const [clock, setClock] = useState<string>(() => formatGuangzhouTime());
 
   useEffect(() => {
@@ -45,62 +42,19 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
     return () => window.clearInterval(timer);
   }, []);
 
-  const applyLayers = (mode: MapMode, currentLang: "zh" | "en") => {
-    const map = mapRef.current;
-    const leaflet = leafletRef.current;
-    if (!map || !leaflet) return;
-
-    layersRef.current.forEach((layer) => map.removeLayer(layer));
-    layersRef.current = [];
-
-    if (mode === "satellite") {
-      const sat = leaflet
-        .tileLayer(TILE_SOURCES.satelliteBase, {
-          subdomains: ["1", "2", "3", "4"],
-          maxZoom: 18,
-        })
-        .addTo(map);
-      const labels = leaflet
-        .tileLayer(TILE_SOURCES.satelliteLabels, {
-          subdomains: ["1", "2", "3", "4"],
-          maxZoom: 18,
-          opacity: 0.92,
-        })
-        .addTo(map);
-      layersRef.current = [sat, labels];
-    } else if (currentLang === "zh") {
-      const street = leaflet
-        .tileLayer(TILE_SOURCES.streetZh, {
-          subdomains: ["1", "2", "3", "4"],
-          maxZoom: 18,
-        })
-        .addTo(map);
-      layersRef.current = [street];
-    } else {
-      const streetEn = leaflet
-        .tileLayer(TILE_SOURCES.streetEn, {
-          maxZoom: 18,
-        })
-        .addTo(map);
-      layersRef.current = [streetEn];
-    }
-  };
-
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
     let cancelled = false;
     let ro: ResizeObserver | null = null;
+    let instance: L.Map | undefined;
     let hasUserMoved = false;
 
     const initLeaflet = async () => {
-      const leaflet = (await import("leaflet")).default;
-      if (cancelled || !containerRef.current || mapRef.current) return;
-
-      leafletRef.current = leaflet;
+      const { leaflet, mapLayers } = await import("../../lib/mapTiles");
+      if (cancelled || !containerRef.current) return;
 
       const map = leaflet.map(containerRef.current, {
-        center: GUANGZHOU_COORDS,
-        zoom: 12,
+        center: CAMPUS_AMAP,
+        zoom: CAMPUS_ZOOM,
         minZoom: 4,
         maxZoom: 18,
         zoomControl: false,
@@ -126,17 +80,17 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
       });
 
       leaflet
-        .marker(GUANGZHOU_COORDS, { icon: pulseIcon, interactive: false })
+        .marker(CAMPUS_AMAP, { icon: pulseIcon, interactive: false })
         .addTo(map);
 
-      mapRef.current = map;
-      applyLayers(mapMode, lang);
+      instance = map;
+      setView({ map, layers: mapLayers });
 
       // Keep map & center pin perfectly aligned after entrance animation & window resizes
       ro = new ResizeObserver(() => {
         map.invalidateSize({ animate: false });
         if (!hasUserMoved) {
-          map.setView(GUANGZHOU_COORDS, map.getZoom(), { animate: false });
+          map.setView(CAMPUS_AMAP, map.getZoom(), { animate: false });
         }
       });
       ro.observe(containerRef.current);
@@ -145,7 +99,7 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
         if (!cancelled) {
           map.invalidateSize({ animate: false });
           if (!hasUserMoved) {
-            map.setView(GUANGZHOU_COORDS, 12, { animate: false });
+            map.setView(CAMPUS_AMAP, CAMPUS_ZOOM, { animate: false });
           }
         }
       }, 450);
@@ -156,23 +110,36 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
     return () => {
       cancelled = true;
       ro?.disconnect();
-      mapRef.current?.remove();
-      mapRef.current = null;
-      layersRef.current = [];
+      instance?.remove();
     };
   }, []);
 
   useEffect(() => {
-    applyLayers(mapMode, lang);
-  }, [mapMode, lang]);
+    if (!view) return;
+    const missing = new Set<HTMLElement>();
+    const onError = ({ tile }: L.TileErrorEvent) => {
+      missing.add(tile);
+      setIncomplete(true);
+    };
+    const onUnload = ({ tile }: L.TileEvent) => {
+      if (missing.delete(tile)) setIncomplete(missing.size > 0);
+    };
+    setIncomplete(false);
+    const layers = view.layers(style);
+    for (const layer of layers) {
+      layer.on("tileerror", onError).on("tileunload", onUnload).addTo(view.map);
+    }
+    return () => {
+      for (const layer of layers) layer.off("tileerror", onError).off("tileunload", onUnload).remove();
+    };
+  }, [view, style, retry]);
 
   const handleRecenter = () => {
-    mapRef.current?.flyTo(GUANGZHOU_COORDS, 12, { duration: 0.65 });
+    view?.map.flyTo(CAMPUS_AMAP, CAMPUS_ZOOM, { duration: 0.65 });
   };
 
   const handleZoom = (delta: number) => {
-    if (!mapRef.current) return;
-    mapRef.current.setZoom(mapRef.current.getZoom() + delta);
+    if (view) view.map.setZoom(view.map.getZoom() + delta);
   };
 
   return (
@@ -231,14 +198,22 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
         </span>
       </div>
 
+      {incomplete && (
+        <div className="absolute left-3.5 top-12 z-10 rounded-lg bg-black/75 px-2.5 py-1.5 text-xs text-white">
+          <span role="status">{lang === "zh" ? "部分地图未能载入" : "Some map tiles could not load"}</span>
+          <button type="button" onClick={() => setRetry(n => n + 1)} className="ml-2 underline">
+            {lang === "zh" ? "重试" : "Retry"}
+          </button>
+        </div>
+      )}
       {/* Bottom HUD: Guangzhou Location Badge + Zoom & Recenter */}
       <div className="pointer-events-none absolute inset-x-3.5 bottom-3.5 z-10 flex items-end justify-between gap-2">
         <div>
           <div className="text-[16px] font-semibold tracking-tight text-white drop-shadow-sm">
-            {lang === "zh" ? "广州 · 珠江新城" : "Guangzhou, China"}
+            {lang === "zh" ? "中山大学 · 广州南校园" : "Sun Yat-sen University · South Campus"}
           </div>
           <div className="mt-0.5 font-mono text-[10.5px] text-white/75">
-            23.12° N, 113.32° E · UTC+8
+            {CAMPUS_WGS84[0].toFixed(5)}° N, {CAMPUS_WGS84[1].toFixed(5)}° E · UTC+8
           </div>
         </div>
 
@@ -262,8 +237,8 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
           <button
             type="button"
             onClick={handleRecenter}
-            title={lang === "zh" ? "回到广州中心" : "Recenter Guangzhou"}
-            aria-label="Recenter map"
+            title={lang === "zh" ? "回到中山大学南校园" : "Return to Sun Yat-sen University South Campus"}
+            aria-label={lang === "zh" ? "回到中山大学南校园" : "Return to Sun Yat-sen University South Campus"}
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition hover:bg-black/80"
           >
             <svg

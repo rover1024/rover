@@ -3,8 +3,8 @@ import { atom } from 'nanostores';
 export type Theme = 'light' | 'dark' | 'system';
 
 function getInitialTheme(): Theme {
-    if (typeof window === 'undefined') return 'system';
-    return (localStorage.getItem('theme') as Theme) || 'system';
+    const saved = typeof window !== 'undefined' && localStorage.getItem('theme');
+    return saved === 'dark' || saved === 'system' ? saved : 'light';
 }
 
 export const themeStore = atom<Theme>(getInitialTheme());

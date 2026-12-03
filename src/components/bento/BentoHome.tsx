@@ -223,7 +223,7 @@ export default function BentoHome({
   initialLang = "zh",
 }: BentoHomeProps) {
   const [lang, setLang] = useState<Lang>(initialLang);
-  const [isDark, setIsDark] = useState(true);
+  const [isDark, setIsDark] = useState(false);
   const [activeProject, setActiveProject] = useState<string>(PROJECTS[0].id);
   const [imgSrc, setImgSrc] = useState(avatarUrl || "/github-avatar.png");
 
