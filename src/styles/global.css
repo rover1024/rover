@@ -134,10 +134,11 @@
 }
 
 .social-icon-btn:hover {
-  color: var(--surface-bg);
-  background: var(--ink-primary);
-  border-color: var(--ink-primary);
+  color: var(--ink-primary);
+  background: var(--surface-elevated);
+  border-color: var(--border-strong);
   transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
 }
 
 .social-icon-btn[data-tip]::after {
@@ -213,5 +214,32 @@
   100% {
     transform: scale(1.65);
     opacity: 0;
+  }
+}
+
+/* ─── Smooth Zero-Jitter Project Accordion (CSS Grid Row Interpolation) ─── */
+.project-accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease;
+}
+
+.project-accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.project-accordion-inner {
+  min-height: 0;
+  overflow: hidden;
+  contain: layout;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-accordion-panel {
+    transition: none;
   }
 }

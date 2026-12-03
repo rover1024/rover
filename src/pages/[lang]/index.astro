@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import BentoHome from '../../components/bento/BentoHome';
+import { SITE_COPY, SITE_META } from '../../config/copy';
 import { fetchGitHubUser } from '../../lib/github';
 
 export function getStaticPaths() {
@@ -14,12 +15,13 @@ export function getStaticPaths() {
 const { lang } = Astro.params;
 const user = await fetchGitHubUser();
 const initialLang = lang === 'en' ? 'en' : 'zh';
+const copy = SITE_COPY[initialLang];
 ---
 
-<BaseLayout lang={lang} title="Rover — Software Engineer">
+<BaseLayout lang={lang} title={copy.pageTitle} description={copy.pageDescription}>
   <BentoHome
     avatarUrl={user.avatar_url || '/github-avatar.png'}
-    name={user.name || 'Rover'}
+    name={user.name || SITE_META.defaultName}
     initialLang={initialLang}
     client:load
   />

@@ -1,5 +1,14 @@
-import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
-import { Canvas, useLoader, useThree } from '@react-three/fiber';
+import {
+  Component,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -8,12 +17,31 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 const target: [number, number, number] = [0, 0.70, 0];
 const center = new THREE.Vector3(...target);
 const studioAngle = THREE.MathUtils.degToRad(118);
-const camera = { position: [-6.95, 1.7, -7.2] as [number, number, number], fov: 19, near: 0.05, far: 100 };
+const camera = {
+  position: [-6.95, 1.7, -7.2] as [number, number, number],
+  fov: 19,
+  near: 0.05,
+  far: 100,
+};
+
+// Car nose points toward -Z; left wheels (+Z = -X world) spin +Z, right wheels (+Z = +X world) spin -Z.
+const WHEEL_CONFIGS: ReadonlyArray<{ name: string; sign: 1 | -1 }> = [
+  { name: '前左轮', sign: 1 },
+  { name: '后左轮', sign: 1 },
+  { name: '前右轮', sign: -1 },
+  { name: '后右轮', sign: -1 },
+];
+
+// Caliper, caliper bolts, and brake backing plate remain fixed to the knuckle.
+const STATIONARY_PARTS = new Set(['炽焰橙制动卡钳', '制动盘背板', '轮毂紧固件']);
+const SPIN_GROUP_NAME = '__wheel_spin_group__';
+const WHEEL_ANGULAR_SPEED = 2.2;
 
 function Model({ onReady }: { onReady: () => void }) {
   const { scene } = useLoader(GLTFLoader, '/p7/new-moon-silver.glb');
   const studio = useLoader(HDRLoader, '/p7/studio.hdr');
   const { camera, size, invalidate } = useThree();
+  const spinTargetsRef = useRef<Array<{ group: THREE.Group; sign: 1 | -1 }>>([]);
 
   useLayoutEffect(() => {
     const aspect = size.width / size.height;
@@ -36,8 +64,35 @@ function Model({ onReady }: { onReady: () => void }) {
         mat.needsUpdate = true;
       }
     });
+
+    const targets: Array<{ group: THREE.Group; sign: 1 | -1 }> = [];
+    for (const { name, sign } of WHEEL_CONFIGS) {
+      const wheel = scene.getObjectByName(name);
+      if (!wheel) continue;
+      let spinGroup = wheel.getObjectByName(SPIN_GROUP_NAME) as THREE.Group | undefined;
+      if (!spinGroup) {
+        spinGroup = new THREE.Group();
+        spinGroup.name = SPIN_GROUP_NAME;
+        const rotatingChildren = wheel.children.filter(
+          (child) => child !== spinGroup && !STATIONARY_PARTS.has(child.name),
+        );
+        for (const child of rotatingChildren) {
+          spinGroup.add(child);
+        }
+        wheel.add(spinGroup);
+      }
+      targets.push({ group: spinGroup, sign });
+    }
+    spinTargetsRef.current = targets;
     invalidate();
   }, [scene, studio, invalidate]);
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    for (const { group, sign } of spinTargetsRef.current) {
+      group.rotation.z += sign * dt * WHEEL_ANGULAR_SPEED;
+    }
+  });
 
   useEffect(onReady, [onReady]);
 
@@ -46,17 +101,36 @@ function Model({ onReady }: { onReady: () => void }) {
       <Environment map={studio} environmentRotation={[0, studioAngle, 0]} environmentIntensity={0.84} />
       <directionalLight color="#fff6ef" position={[-4, 7, -2]} intensity={1.8} />
       <primitive object={scene} />
-      <ContactShadows frames={1} position={[0, -0.008, 0]} scale={7} blur={2.4} far={1.8} opacity={0.52} resolution={512} />
-      <OrbitControls target={target} enablePan={false} enableZoom={false} enableDamping={false}
-        rotateSpeed={0.72} minPolarAngle={0.12} maxPolarAngle={Math.PI / 2 - 0.025} />
+      <ContactShadows
+        frames={1}
+        position={[0, -0.008, 0]}
+        scale={7}
+        blur={2.4}
+        far={1.8}
+        opacity={0.52}
+        resolution={512}
+      />
+      <OrbitControls
+        target={target}
+        enablePan={false}
+        enableZoom={false}
+        enableDamping={false}
+        rotateSpeed={0.72}
+        minPolarAngle={0.12}
+        maxPolarAngle={Math.PI / 2 - 0.025}
+      />
     </>
   );
 }
 
 class WebGLFallback extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? null : this.props.children; }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 export default function CarScene() {
@@ -65,15 +139,28 @@ export default function CarScene() {
   return (
     <WebGLFallback>
       <Canvas
-        frameloop="demand"
+        frameloop="always"
         dpr={[1, 2]}
         camera={camera}
         fallback={null}
         className="cursor-grab active:cursor-grabbing"
-        gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.86 }}
-        style={{ position: 'absolute', inset: 0, background: 'inherit', visibility: ready ? 'visible' : 'hidden', touchAction: 'none' }}
+        gl={{
+          antialias: true,
+          alpha: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 0.86,
+        }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'inherit',
+          visibility: ready ? 'visible' : 'hidden',
+          touchAction: 'none',
+        }}
       >
-        <Suspense fallback={null}><Model onReady={showModel} /></Suspense>
+        <Suspense fallback={null}>
+          <Model onReady={showModel} />
+        </Suspense>
       </Canvas>
     </WebGLFallback>
   );

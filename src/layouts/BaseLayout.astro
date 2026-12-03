@@ -31,13 +31,12 @@ const {
       rel="stylesheet"
     />
 
-    <!-- Apply the saved preference before the first paint. -->
+    <!-- Default strictly to Light theme; only activate dark when explicitly chosen. -->
     <script is:inline>
       (function () {
-        const stored = localStorage.getItem('theme');
+        const stored = localStorage.getItem('rover-theme');
         const root = document.documentElement;
-        const dark = stored === 'dark' ||
-          (stored === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        const dark = stored === 'dark';
         root.classList.toggle('dark', dark);
         root.classList.toggle('light', !dark);
       })();

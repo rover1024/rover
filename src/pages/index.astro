@@ -1,15 +1,17 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import BentoHome from '../components/bento/BentoHome';
+import { SITE_COPY, SITE_META } from '../config/copy';
 import { fetchGitHubUser } from '../lib/github';
 
 const user = await fetchGitHubUser();
+const copy = SITE_COPY.zh;
 ---
 
-<BaseLayout lang="zh-CN" title="Rover — Software Engineer">
+<BaseLayout lang="zh-CN" title={copy.pageTitle} description={copy.pageDescription}>
   <BentoHome
     avatarUrl={user.avatar_url || '/github-avatar.png'}
-    name={user.name || 'Rover'}
+    name={user.name || SITE_META.defaultName}
     initialLang="zh"
     client:load
   />

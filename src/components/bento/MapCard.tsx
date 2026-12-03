@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type L from "leaflet";
 import type { mapLayers, MapStyle } from "../../lib/mapTiles";
+import { SITE_COPY, type Lang } from "../../config/copy";
 import "leaflet/dist/leaflet.css";
 
 interface MapCardProps {
-  lang: "zh" | "en";
+  lang: Lang;
   isDark: boolean;
 }
 
@@ -33,9 +34,10 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
   const [incomplete, setIncomplete] = useState(false);
   const [mapMode, setMapMode] = useState<MapMode>("satellite");
   const style: MapStyle = mapMode === "satellite" ? "satellite" : lang === "zh" ? "streetZh" : "streetEn";
-  const [clock, setClock] = useState<string>(() => formatGuangzhouTime());
+  const [clock, setClock] = useState<string>("--:--:--");
 
   useEffect(() => {
+    setClock(formatGuangzhouTime());
     const timer = window.setInterval(() => {
       setClock(formatGuangzhouTime());
     }, 1000);
@@ -86,8 +88,18 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
       instance = map;
       setView({ map, layers: mapLayers });
 
-      // Keep map & center pin perfectly aligned after entrance animation & window resizes
-      ro = new ResizeObserver(() => {
+      // Keep map & center pin perfectly aligned only when container dimensions meaningfully change
+      let lastW = 0;
+      let lastH = 0;
+      ro = new ResizeObserver((entries) => {
+        const rect = entries[0]?.contentRect;
+        if (rect && Math.abs(rect.width - lastW) < 1 && Math.abs(rect.height - lastH) < 1) {
+          return;
+        }
+        if (rect) {
+          lastW = rect.width;
+          lastH = rect.height;
+        }
         map.invalidateSize({ animate: false });
         if (!hasUserMoved) {
           map.setView(CAMPUS_AMAP, map.getZoom(), { animate: false });
@@ -142,6 +154,8 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
     if (view) view.map.setZoom(view.map.getZoom() + delta);
   };
 
+  const m = SITE_COPY[lang].map;
+
   return (
     <div className="relative h-full min-h-[290px] w-full overflow-hidden rounded-[22px]">
       {/* Live Interactive Leaflet Satellite / Street Map */}
@@ -177,7 +191,7 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
                 : "text-white/80 hover:text-white"
             }`}
           >
-            {lang === "zh" ? "卫星" : "SAT"}
+            {m.satMode}
           </button>
           <button
             type="button"
@@ -188,7 +202,7 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
                 : "text-white/80 hover:text-white"
             }`}
           >
-            {lang === "zh" ? "地图" : "MAP"}
+            {m.mapMode}
           </button>
         </div>
 
@@ -200,17 +214,18 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
 
       {incomplete && (
         <div className="absolute left-3.5 top-12 z-10 rounded-lg bg-black/75 px-2.5 py-1.5 text-xs text-white">
-          <span role="status">{lang === "zh" ? "部分地图未能载入" : "Some map tiles could not load"}</span>
-          <button type="button" onClick={() => setRetry(n => n + 1)} className="ml-2 underline">
-            {lang === "zh" ? "重试" : "Retry"}
+          <span role="status">{m.incompleteMsg}</span>
+          <button type="button" onClick={() => setRetry((n) => n + 1)} className="ml-2 underline">
+            {m.retry}
           </button>
         </div>
       )}
-      {/* Bottom HUD: Guangzhou Location Badge + Zoom & Recenter */}
+
+      {/* Bottom HUD: SYSU South Campus Badge + Zoom & Recenter */}
       <div className="pointer-events-none absolute inset-x-3.5 bottom-3.5 z-10 flex items-end justify-between gap-2">
         <div>
           <div className="text-[16px] font-semibold tracking-tight text-white drop-shadow-sm">
-            {lang === "zh" ? "中山大学 · 广州南校园" : "Sun Yat-sen University · South Campus"}
+            {m.location}
           </div>
           <div className="mt-0.5 font-mono text-[10.5px] text-white/75">
             {CAMPUS_WGS84[0].toFixed(5)}° N, {CAMPUS_WGS84[1].toFixed(5)}° E · UTC+8
@@ -237,8 +252,8 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
           <button
             type="button"
             onClick={handleRecenter}
-            title={lang === "zh" ? "回到中山大学南校园" : "Return to Sun Yat-sen University South Campus"}
-            aria-label={lang === "zh" ? "回到中山大学南校园" : "Return to Sun Yat-sen University South Campus"}
+            title={m.recenterTip}
+            aria-label={m.recenterTip}
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition hover:bg-black/80"
           >
             <svg
