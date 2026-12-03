@@ -33,64 +33,64 @@ interface ProjectItem {
 
 const PROJECTS: ProjectItem[] = [
   {
-    id: "web-agent",
-    title: "Web Agent",
+    id: "navigation",
+    title: "阿漂导航",
     summary: {
-      zh: "智能 Web 交互代理平台",
-      en: "Intelligent browser automation & agent platform",
+      zh: "可以跨设备同步书签的个人起始页",
+      en: "A personal start page that syncs your bookmarks",
     },
     detail: {
-      zh: "面向现代浏览器的智能交互代理，结合 DOM 语义理解与确定性多步工作流编排，让复杂网页任务全链路可观测、可回放。",
-      en: "Autonomous browser agent pairing DOM semantic understanding with deterministic multi-step workflows and full execution replay.",
+      zh: "把常用网站分组，拖动书签调整顺序，也可以在搜索框里切换搜索引擎。用 GitHub 登录后，就能在另一台设备上打开同一套书签。",
+      en: "Group your favorite sites, drag bookmarks into order, and switch search engines in the search box. Sign in with GitHub to use the same bookmarks on another device.",
     },
-    tags: ["TypeScript", "AI Agent"],
+    tags: ["React", "Hono", "Cloudflare D1"],
     accent: "#7c8cff",
-    url: "https://github.com/rover1024",
+    url: "https://nav.wuwa.uno/",
   },
   {
-    id: "aurora-ui",
-    title: "Aurora UI",
+    id: "blog",
+    title: "哈基漂的博客",
     summary: {
-      zh: "50+ 无障碍 React 组件与设计系统",
-      en: "50+ accessible React components & design tokens",
+      zh: "代码、AI 工作流与生活随笔",
+      en: "Notes on code, AI workflows, and everyday life",
     },
     detail: {
-      zh: "基于严格 Token 架构打磨的企业级 React 组件库，原生支持暗色模式、键盘无障碍访问与完整 TypeScript 类型推导。",
-      en: "Token-driven React component library built with strict accessibility, native dark/light craft, and zero-compromise TypeScript types.",
+      zh: "这里既写 Go 服务如何处理超时，也记周末骑过的广佛绿道。可以按时间翻阅归档，搜索感兴趣的文章，或去影廊看照片。",
+      en: "Posts range from handling timeouts in Go to weekend rides between Guangzhou and Foshan. Browse the archive by date, search for a post, or explore the photo gallery.",
     },
-    tags: ["React", "Design System"],
+    tags: ["TanStack Start", "Go Fiber", "SQLite"],
     accent: "#38bdf8",
-    url: "https://github.com/rover1024",
+    url: "https://blog.wuwa.uno/",
   },
   {
-    id: "veloci",
-    title: "VeloCI",
+    id: "leaf",
+    title: "一纸简历 Leaf",
     summary: {
-      zh: "Go 高性能并行命令行 CI/CD 引擎",
-      en: "High-speed parallel CLI CI/CD runner in Go",
+      zh: "中英文简历编辑与 A4 排版",
+      en: "A bilingual résumé editor for A4 layouts",
     },
     detail: {
-      zh: "用 Go 编写的轻量构建调度引擎，支持 DAG 并行任务执行与智能内容哈希缓存，将本地与云端构建速度提升 3 倍。",
-      en: "Lightweight Go build orchestrator featuring DAG parallel execution and content-addressed caching for 3x faster pipelines.",
+      zh: "分别维护中文和英文简历，切换模板，调整工作经历、项目和技能的顺序。导出的 A4 PDF 保留可选中的文字和可点击的链接。",
+      en: "Keep separate Chinese and English drafts, switch templates, and reorder experience, projects, and skills. Export an A4 PDF with selectable text and clickable links.",
     },
-    tags: ["Go", "CLI", "DevOps"],
+    tags: ["React", "TypeScript", "React-pdf"],
     accent: "#34d399",
-    url: "https://github.com/rover1024",
+    url: "https://resuem.wuwa.uno/",
   },
   {
-    id: "pixelflow",
-    title: "PixelFlow",
+    id: "saturn",
+    title: "粒子土星",
     summary: {
-      zh: "WebGL 实时浏览器图像处理引擎",
-      en: "Real-time WebGL image processing pipeline",
+      zh: "用手势探索土星与光环",
+      en: "Explore Saturn and its rings with hand gestures",
     },
     detail: {
-      zh: "基于 WebGL 与 WASM 构建的浏览器端图形管线，支持实时滤镜叠加、色彩分级与多图层混合，带来接近原生应用的编辑体验。",
-      en: "Hardware-accelerated WebGL & WASM canvas engine delivering native-grade filters, color grading, and layer compositing in the browser.",
+      zh: "用粒子绘出土星和环带。开启摄像头后，改变拇指与食指的间距就能缩放，上下移动手掌可以改变观察角度。",
+      en: "Saturn and its rings are drawn from particles. With the camera on, move your thumb and index finger apart to zoom in, or raise and lower your hand to tilt the view.",
     },
-    tags: ["WebGL", "WASM"],
+    tags: ["Three.js", "GLSL", "MediaPipe"],
     accent: "#a78bfa",
-    url: "https://github.com/rover1024",
+    url: "https://saturn.wuwa.uno/",
   },
 ];
 
@@ -100,7 +100,11 @@ const SOCIALS = [
     handle: "@rover1024",
     href: "https://github.com/rover1024",
     icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="h-[18px] w-[18px]">
+      <svg
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        className="h-[18px] w-[18px]"
+      >
         <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
       </svg>
     ),
@@ -110,7 +114,11 @@ const SOCIALS = [
     handle: "@qing_ke77",
     href: "https://x.com/qing_ke77",
     icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="h-[17px] w-[17px]">
+      <svg
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        className="h-[17px] w-[17px]"
+      >
         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
       </svg>
     ),
@@ -120,7 +128,11 @@ const SOCIALS = [
     handle: "Bilibili",
     href: "https://space.bilibili.com",
     icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="h-[18px] w-[18px]">
+      <svg
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        className="h-[18px] w-[18px]"
+      >
         <path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373Z" />
       </svg>
     ),
@@ -130,7 +142,11 @@ const SOCIALS = [
     handle: "Juejin",
     href: "https://juejin.cn/user/994371074524862",
     icon: (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="h-[18px] w-[18px]">
+      <svg
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        className="h-[18px] w-[18px]"
+      >
         <path d="m12 14.316 7.454-5.88-2.022-1.625L12 11.1l-.004.003-5.432-4.288-2.02 1.624 7.452 5.88Zm0-7.247 2.89-2.298L12 2.453l-.004-.005-2.884 2.318 2.884 2.3Zm0 11.266-.005.002-9.975-7.87L0 12.088l.194.156 11.803 9.308 7.463-5.885L24 12.085l-2.023-1.624Z" />
       </svg>
     ),
@@ -160,16 +176,12 @@ const COPY = {
   zh: {
     role: "Software Engineer",
     status: "正在构建",
-    bioLead: "专注现代 Web 架构、React、TypeScript、Go 与云原生系统。",
-    bioRest: "追求工程精度与克制审美的平衡。常驻广州，业余拍城市建筑光影、喝手冲，开着星月银小鹏新 P7 穿行珠江夜色。",
-    carBadge: "XPENG NEXT P7 · 星月银",
-    carHint: "拖拽 360° 查看各角度 · 滚轮缩放",
-    drl: "光剑灯",
-    wing: "尾翼",
-    reset: "复位",
+    bioLead: "专注现代 Web 架构、React、TypeScript、Node.js、Go 与 AI Agent。",
+    bioRest: "正在努力指挥 agent 干活中",
+    carLabel: "新月银小鹏 P7，拖拽旋转查看",
     projectsTitle: "精选项目",
     projectsHint: "点击卡片原地展开详情",
-    openRepo: "查看仓库",
+    visitSite: "访问网站",
     stackTitle: "核心技术栈",
     themeLight: "切换浅色",
     themeDark: "切换暗黑",
@@ -177,16 +189,14 @@ const COPY = {
   en: {
     role: "Software Engineer",
     status: "BUILDING",
-    bioLead: "Building resilient web apps, design systems, and cloud-native tooling with React, TypeScript & Go.",
-    bioRest: "Obsessed with clean architecture and tactile UI craft. Based in Guangzhou — urban architecture photography, pour-over coffee, and night drives in a Starlight Silver XPENG Next P7.",
-    carBadge: "XPENG NEXT P7 · STARLIGHT SILVER",
-    carHint: "Drag to orbit 360° · Scroll to zoom",
-    drl: "DRL",
-    wing: "Wing",
-    reset: "Reset",
+    bioLead:
+      "Building resilient web apps, design systems, and cloud-native tooling with React, TypeScript & Go.",
+    bioRest:
+      "Obsessed with clean architecture and tactile UI craft. Based in Guangzhou — urban architecture photography, pour-over coffee, and night drives in a Starlight Silver XPENG Next P7.",
+    carLabel: "New Moon Silver XPENG P7. Drag to rotate.",
     projectsTitle: "SELECTED WORKS",
     projectsHint: "Click to inspect inline",
-    openRepo: "Repository",
+    visitSite: "Visit website",
     stackTitle: "ENGINEERING STACK",
     themeLight: "Light",
     themeDark: "Dark",
@@ -214,9 +224,6 @@ export default function BentoHome({
 }: BentoHomeProps) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const [isDark, setIsDark] = useState(true);
-  const [lightsOn, setLightsOn] = useState(true);
-  const [wingUp, setWingUp] = useState(false);
-  const [resetTrigger, setResetTrigger] = useState(0);
   const [activeProject, setActiveProject] = useState<string>(PROJECTS[0].id);
   const [imgSrc, setImgSrc] = useState(avatarUrl || "/github-avatar.png");
 
@@ -312,12 +319,30 @@ export default function BentoHome({
             className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 font-mono text-[11px] font-medium text-[var(--ink-secondary)] shadow-xs transition-all hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
           >
             {isDark ? (
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
               </svg>
             ) : (
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
               </svg>
             )}
@@ -381,7 +406,11 @@ export default function BentoHome({
                 key={s.name}
                 href={s.href}
                 target={s.href.startsWith("mailto:") ? undefined : "_blank"}
-                rel={s.href.startsWith("mailto:") ? undefined : "noopener noreferrer"}
+                rel={
+                  s.href.startsWith("mailto:")
+                    ? undefined
+                    : "noopener noreferrer"
+                }
                 aria-label={s.name}
                 data-tip={`${s.name} · ${s.handle}`}
                 className="social-icon-btn"
@@ -392,92 +421,29 @@ export default function BentoHome({
           </div>
         </motion.section>
 
-        {/* 2. True Interactive 3D XPENG Next P7 Card (360° Drag Orbit + 4-Spoke X Cleaver Wheels) */}
         <motion.section
           custom={1}
           initial="hidden"
           animate="visible"
           variants={cardMotion}
           onPointerMove={handleSpotlight}
+          aria-label={c.carLabel}
           className="bento-surface relative min-h-[340px] overflow-hidden p-0 md:col-span-7"
+          style={{
+            background: isDark
+              ? "radial-gradient(ellipse at 50% 42%, #1c1e2a, #090a0d 80%)"
+              : "radial-gradient(ellipse at 50% 42%, #fff, #eceef2 85%)",
+          }}
         >
-          <div
-            className="relative h-full min-h-[340px] w-full"
-            style={{
-              background: isDark
-                ? "radial-gradient(ellipse 80% 70% at 50% 42%, rgba(124,140,255,0.12) 0%, #060709 75%)"
-                : "radial-gradient(ellipse 80% 70% at 50% 42%, #ffffff 0%, #eceef2 85%)",
-            }}
-          >
-            {/* Top 3D Stage HUD */}
-            <div className="pointer-events-none absolute inset-x-5 top-4 z-10 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] px-3 py-1 font-mono text-[10.5px] font-medium tracking-wider text-[var(--ink-primary)] backdrop-blur-md">
-                  {c.carBadge}
-                </span>
-                <span className="hidden rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] px-2.5 py-1 font-mono text-[10px] text-[var(--ink-muted)] backdrop-blur-md sm:inline-block">
-                  4-SPOKE X AERO
-                </span>
-              </div>
-
-              <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] p-1 backdrop-blur-md">
-                <button
-                  type="button"
-                  onClick={() => setLightsOn((v) => !v)}
-                  className={`cursor-pointer rounded-full px-2.5 py-1 font-mono text-[10.5px] font-medium transition-all ${
-                    lightsOn
-                      ? "bg-[var(--ink-primary)] text-[var(--surface-bg)]"
-                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  {c.drl}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWingUp((v) => !v)}
-                  className={`cursor-pointer rounded-full px-2.5 py-1 font-mono text-[10.5px] font-medium transition-all ${
-                    wingUp
-                      ? "bg-[var(--ink-primary)] text-[var(--surface-bg)]"
-                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  {c.wing}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setResetTrigger((n) => n + 1)}
-                  className="cursor-pointer rounded-full px-2.5 py-1 font-mono text-[10.5px] text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
-                >
-                  {c.reset}
-                </button>
-              </div>
-            </div>
-
-            {/* Live Three.js 3D XPENG Next P7 Canvas */}
-            <div className="h-[340px] w-full cursor-grab active:cursor-grabbing md:h-full">
-              <Suspense
-                fallback={
-                  <div className="flex h-full w-full items-center justify-center font-mono text-xs text-[var(--ink-muted)]">
-                    Loading 3D XPENG Next P7…
-                  </div>
-                }
-              >
-                <CarScene
-                  isDark={isDark}
-                  lightsOn={lightsOn}
-                  wingUp={wingUp}
-                  autoRotate={true}
-                  resetTrigger={resetTrigger}
-                />
-              </Suspense>
-            </div>
-
-            {/* Bottom 3D Hint */}
-            <div className="pointer-events-none absolute inset-x-5 bottom-3.5 z-10 flex items-center justify-between font-mono text-[10.5px] text-[var(--ink-muted)]">
-              <span>{c.carHint}</span>
-              <span>3D · WEBGL</span>
-            </div>
-          </div>
+          <img
+            src="/p7/front.webp"
+            alt=""
+            draggable={false}
+            className="pointer-events-none absolute inset-0 m-auto h-[78%] w-4/5 object-contain"
+          />
+          <Suspense fallback={null}>
+            <CarScene />
+          </Suspense>
         </motion.section>
 
         {/* 3. Free Live Leaflet Guangzhou Geographic Map Card */}
@@ -574,7 +540,7 @@ export default function BentoHome({
                           onClick={(e) => e.stopPropagation()}
                           className="inline-flex shrink-0 items-center gap-1 font-mono text-[11.5px] font-medium text-[var(--accent-primary)] hover:underline"
                         >
-                          {c.openRepo} ↗
+                          {c.visitSite} ↗
                         </a>
                       </div>
                     </motion.div>
@@ -604,7 +570,10 @@ export default function BentoHome({
                   key={badge.name}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
                 >
-                  <TechLogoIcon badge={badge} className="h-3.5 w-3.5 object-contain" />
+                  <TechLogoIcon
+                    badge={badge}
+                    className="h-3.5 w-3.5 object-contain"
+                  />
                   {badge.name}
                 </span>
               ))}
