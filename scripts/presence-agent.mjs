@@ -65,7 +65,8 @@ const DEVICE_ID = (
 )
   .replace(/[^a-zA-Z0-9._-]/g, "_")
   .slice(0, 48);
-const INTERVAL_MS = 15_000;
+const INTERVAL_MS = 30_000;
+const HEARTBEAT_MAX_AGE_MS = 180_000;
 const AUTO_OFFLINE_IDLE_SEC = 1_200;
 
 const BROWSER_BY_BUNDLE = {
@@ -645,6 +646,8 @@ async function main() {
   let startedAt = Date.now();
   let shuttingDown = false;
   let reportedOffline = false;
+  let lastStateKey = "";
+  let lastSentAt = 0;
 
   const tick = async () => {
     if (shuttingDown) return;
@@ -669,6 +672,8 @@ async function main() {
           await postPresence({ offline: true });
           reportedOffline = true;
           currentAppId = "";
+          lastStateKey = "";
+          lastSentAt = Date.now();
           console.log(
             `[presence] ○ Marked offline (${snap.locked ? "screen locked" : `idle ${idleSec}s`})`,
           );
@@ -681,7 +686,20 @@ async function main() {
         currentAppId = parsed.appId;
         startedAt = Date.now();
       }
+      const stateKey = JSON.stringify([
+        parsed.appId,
+        parsed.appName,
+        parsed.category,
+        parsed.details,
+        parsed.listening,
+      ]);
+      const now = Date.now();
+      if (stateKey === lastStateKey && now - lastSentAt < HEARTBEAT_MAX_AGE_MS) {
+        return;
+      }
       await postPresence({ ...parsed, idleSec, startedAt });
+      lastStateKey = stateKey;
+      lastSentAt = now;
       console.log(
         `[presence] ✓ [${PLATFORM}] ${parsed.appName}${parsed.details ? ` · ${parsed.details}` : ""}${
           parsed.listening ? ` (♪ ${parsed.listening})` : ""

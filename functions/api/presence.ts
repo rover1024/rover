@@ -72,7 +72,7 @@ interface PostBody {
 }
 
 const KV_KEY = "rover_presence_v1";
-const ONLINE_TTL_MS = 90_000;
+const ONLINE_TTL_MS = 360_000;
 const ACTIVE_IDLE_THRESHOLD_SEC = 300;
 const STALE_DEVICE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
