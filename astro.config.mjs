@@ -8,8 +8,8 @@ import tailwindcss from '@tailwindcss/vite';
  * so `npm run dev` + `npm run presence` works out-of-the-box on localhost:4321.
  */
 function localPresenceDevPlugin() {
-  /** @type {any} */
-  let state = null;
+  /** @type {Record<string, any>} */
+  const devices = {};
   const ONLINE_TTL_MS = 90_000;
 
   return {
@@ -30,12 +30,18 @@ function localPresenceDevPlugin() {
 
         if (req.method === 'GET') {
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
-          const isOnline = Boolean(state && !state.offline && Date.now() - state.updatedAt < ONLINE_TTL_MS);
-          if (!isOnline) {
-            res.end(JSON.stringify({ online: false, updatedAt: state?.updatedAt }));
+          const now = Date.now();
+          const all = Object.values(devices);
+          const onlineList = all
+            .filter((d) => !d.offline && now - d.updatedAt < ONLINE_TTL_MS)
+            .sort((a, b) => (a.idleSec ?? 0) - (b.idleSec ?? 0) || b.updatedAt - a.updatedAt);
+          const active = onlineList[0];
+          if (!active) {
+            const latest = all.reduce((m, d) => (d.updatedAt > m ? d.updatedAt : m), 0);
+            res.end(JSON.stringify({ online: false, updatedAt: latest || undefined }));
             return;
           }
-          res.end(JSON.stringify({ online: true, ...state }));
+          res.end(JSON.stringify({ online: true, ...active }));
           return;
         }
 
@@ -48,10 +54,15 @@ function localPresenceDevPlugin() {
             try {
               const body = JSON.parse(raw || '{}');
               const now = Date.now();
-              state = body.offline
-                ? { offline: true, updatedAt: now }
+              const deviceId = String(body.deviceId || 'default').slice(0, 48);
+              const prev = devices[deviceId];
+              const next = body.offline
+                ? { deviceId, platform: body.platform || prev?.platform, offline: true, updatedAt: now }
                 : {
+                    deviceId,
+                    platform: body.platform || prev?.platform,
                     offline: false,
+                    idleSec: typeof body.idleSec === 'number' ? body.idleSec : 0,
                     appId: String(body.appId || 'desktop').slice(0, 32),
                     appName: String(body.appName || 'Desktop').slice(0, 64),
                     category: String(body.category || 'active').slice(0, 24),
@@ -60,13 +71,14 @@ function localPresenceDevPlugin() {
                     startedAt:
                       typeof body.startedAt === 'number' && body.startedAt > 0
                         ? body.startedAt
-                        : state && !state.offline && state.appId === body.appId && state.startedAt
-                          ? state.startedAt
+                        : prev && !prev.offline && prev.appId === body.appId && prev.startedAt
+                          ? prev.startedAt
                           : now,
                     updatedAt: now,
                   };
+              devices[deviceId] = next;
               res.setHeader('Content-Type', 'application/json; charset=utf-8');
-              res.end(JSON.stringify({ ok: true, online: !state.offline, updatedAt: now }));
+              res.end(JSON.stringify({ ok: true, online: !next.offline, updatedAt: now }));
             } catch {
               res.statusCode = 400;
               res.end(JSON.stringify({ error: 'Invalid JSON' }));

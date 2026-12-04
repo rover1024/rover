@@ -1,12 +1,23 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SITE_COPY, type Lang } from "../../config/copy";
 
+export type PresencePlatform = "macos" | "windows" | "linux";
+
 export interface PresenceState {
   loaded: boolean;
   online: boolean;
+  platform?: PresencePlatform;
   appId?: string;
   appName?: string;
-  category?: "coding" | "listening" | "watching" | "playing" | "browsing" | "active";
+  category?:
+    | "coding"
+    | "listening"
+    | "watching"
+    | "playing"
+    | "browsing"
+    | "chatting"
+    | "using"
+    | "active";
   details?: string;
   listening?: string;
   startedAt?: number;
@@ -34,6 +45,7 @@ export function useLivePresence(): PresenceState {
           setState({
             loaded: true,
             online: Boolean(data.online),
+            platform: data.platform,
             appId: data.appId,
             appName: data.appName,
             category: data.category,
@@ -99,6 +111,36 @@ function formatLastSeen(
   return `${p.lastSeenPrefix} · ${diffDay}${unit}`;
 }
 
+function DevicePlatformIcon({
+  platform,
+}: {
+  platform?: PresencePlatform;
+}): ReactNode {
+  if (platform === "macos") {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        className="h-3.5 w-3.5 text-[var(--ink-secondary)]"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.09-.52 2.72-1.3Z" />
+      </svg>
+    );
+  }
+  if (platform === "windows") {
+    return (
+      <svg viewBox="0 0 24 24" className="h-3 w-3" aria-hidden="true">
+        <rect x="2" y="2" width="9.2" height="9.2" rx="1" fill="#0078D4" />
+        <rect x="12.8" y="2" width="9.2" height="9.2" rx="1" fill="#0078D4" />
+        <rect x="2" y="12.8" width="9.2" height="9.2" rx="1" fill="#0078D4" />
+        <rect x="12.8" y="12.8" width="9.2" height="9.2" rx="1" fill="#0078D4" />
+      </svg>
+    );
+  }
+  return null;
+}
+
 function AppBrandIcon({ appId }: { appId?: string }): ReactNode {
   switch (appId) {
     case "vscode":
@@ -120,6 +162,36 @@ function AppBrandIcon({ appId }: { appId?: string }): ReactNode {
             strokeWidth="1.3"
           />
           <path d="M8 8.5 16.5 12 12 13.4 10.4 17.5 8 8.5Z" fill="#FAFAFA" />
+        </svg>
+      );
+    case "discord":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5">
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="#5865F2" />
+          <path
+            fill="#FFFFFF"
+            d="M16.95 7.65a11.4 11.4 0 0 0-2.82-.87c-.12.22-.26.51-.36.74a10.6 10.6 0 0 0-3.54 0c-.1-.23-.24-.52-.36-.74a11.4 11.4 0 0 0-2.82.87C5.27 10.33 4.78 12.94 5.02 15.52a11.5 11.5 0 0 0 3.46 1.75c.28-.38.53-.79.74-1.22-.41-.15-.8-.34-1.17-.56.1-.07.19-.15.28-.23 2.26 1.05 4.71 1.05 6.94 0 .09.08.19.16.28.23-.37.22-.76.41-1.17.56.21.43.46.84.74 1.22a11.5 11.5 0 0 0 3.46-1.75c.29-2.99-.49-5.58-1.63-7.87ZM9.7 13.93c-.68 0-1.23-.63-1.23-1.4 0-.77.54-1.4 1.23-1.4.69 0 1.24.63 1.23 1.4 0 .77-.54 1.4-1.23 1.4Zm4.6 0c-.68 0-1.23-.63-1.23-1.4 0-.77.54-1.4 1.23-1.4.69 0 1.24.63 1.23 1.4 0 .77-.54 1.4-1.23 1.4Z"
+          />
+        </svg>
+      );
+    case "telegram":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5">
+          <circle cx="12" cy="12" r="10" fill="#26A5E4" />
+          <path
+            fill="#FFFFFF"
+            d="M16.95 7.42 6.53 11.44c-.71.28-.7.68-.13.86l2.67.83 6.2-3.91c.29-.18.56-.08.34.11l-5.02 4.53-.19 2.75c.27 0 .39-.12.54-.27l1.31-1.27 2.72 2.01c.5.28.86.13.98-.46l1.78-8.38c.18-.73-.28-1.06-.78-.82Z"
+          />
+        </svg>
+      );
+    case "steam":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5">
+          <circle cx="12" cy="12" r="10" fill="#171D25" />
+          <path
+            fill="#FFFFFF"
+            d="M11.98 4a8 8 0 0 0-7.93 7.01l4.26 1.76a2.35 2.35 0 0 1 1.32-.41l1.9-2.75v-.04a3.12 3.12 0 1 1 3.12 3.12h-.07l-2.71 1.94a2.35 2.35 0 0 1-4.66.44l-3.02-1.25A8 8 0 1 0 11.98 4Zm-2.5 11.99a1.57 1.57 0 0 0 2.04-.84 1.57 1.57 0 0 0-.84-2.04l-1.36-.56a1.56 1.56 0 0 1 1.65 2.57l-.16.12-1.33-.55v1.3Zm5.19-4.38a2.08 2.08 0 1 0 0-4.16 2.08 2.08 0 0 0 0 4.16Zm0-1.04a1.04 1.04 0 1 1 0-2.08 1.04 1.04 0 0 1 0 2.08Z"
+          />
         </svg>
       );
     case "netease":
@@ -154,11 +226,24 @@ function AppBrandIcon({ appId }: { appId?: string }): ReactNode {
     case "lol":
       return (
         <svg viewBox="0 0 24 24" className="h-5 w-5">
-          <circle cx="12" cy="12" r="9.6" fill="#091428" stroke="#C89B3C" strokeWidth="1.5" />
-          <path
-            d="M8.6 6.8h2.6v8.3h4.6l-.7 2.1H8.6V6.8Z"
-            fill="#C8AA6E"
+          <circle
+            cx="12"
+            cy="12"
+            r="9.6"
+            fill="#091428"
+            stroke="#C89B3C"
+            strokeWidth="1.5"
           />
+          <path d="M8.6 6.8h2.6v8.3h4.6l-.7 2.1H8.6V6.8Z" fill="#C8AA6E" />
+        </svg>
+      );
+    case "safari":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5">
+          <circle cx="12" cy="12" r="10" fill="#007AFF" />
+          <polygon points="12,12 16.6,7.4 13.7,13.7" fill="#FF3B30" />
+          <polygon points="12,12 7.4,16.6 10.3,10.3" fill="#FFFFFF" />
+          <circle cx="12" cy="12" r="1.2" fill="#FFFFFF" />
         </svg>
       );
     case "chrome":
@@ -177,7 +262,14 @@ function AppBrandIcon({ appId }: { appId?: string }): ReactNode {
             d="M20.4 7.5A9.5 9.5 0 0 1 12 21.5c-1.35 0-2.63-.28-3.8-.8l3.8-4.2a4.5 4.5 0 0 0 3.9-6.75L20.4 7.5Z"
             fill="#FBBC05"
           />
-          <circle cx="12" cy="12" r="3.7" fill="#4285F4" stroke="#FFFFFF" strokeWidth="1.2" />
+          <circle
+            cx="12"
+            cy="12"
+            r="3.7"
+            fill="#4285F4"
+            stroke="#FFFFFF"
+            strokeWidth="1.2"
+          />
         </svg>
       );
     case "edge":
@@ -188,6 +280,49 @@ function AppBrandIcon({ appId }: { appId?: string }): ReactNode {
             d="M7.2 14.4c0-3 2.4-5.4 5.4-5.4 1.9 0 3.5 1 4.4 2.5H10a2.8 2.8 0 0 0 2.8 3.6c1.1 0 2.1-.5 2.7-1.3l1.7 1.2A5.5 5.5 0 0 1 7.2 14.4Z"
             fill="#FFFFFF"
           />
+        </svg>
+      );
+    case "arc":
+    case "dia":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5">
+          <circle cx="12" cy="12" r="9.8" fill="#4F46E5" />
+          <path
+            d="M7 16.2c.9-4.7 3.1-8.4 5-8.4s4.1 3.7 5 8.4"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+          />
+          <circle cx="12" cy="14.2" r="1.8" fill="#FFFFFF" />
+        </svg>
+      );
+    case "firefox":
+      return (
+        <svg viewBox="0 0 24 24" className="h-5 w-5">
+          <circle cx="12" cy="12" r="9.6" fill="#FF7139" />
+          <circle cx="12" cy="12" r="4.8" fill="#7542E5" />
+          <path
+            d="M7.5 10.5c1.2-3 4.7-4.4 7.7-3.2 2 .8 3.3 2.7 3.3 4.7 0 3.6-2.9 6.5-6.5 6.5a6.5 6.5 0 0 1-5.8-3.6c1.1 1.1 2.7 1.6 4.4 1.2 1.8-.4 3-1.8 3-3.5 0-1.4-.9-2.5-2.2-2.8-.9-.2-2 .1-2.7.8-.4-.1-.9-.1-1.2-.1Z"
+            fill="#FFBD4F"
+          />
+        </svg>
+      );
+    case "brave":
+    case "browser":
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-4.5 w-4.5 text-[var(--accent-primary)]"
+        >
+          <circle cx="12" cy="12" r="9.5" />
+          <path d="M2.5 12h19" />
+          <path d="M12 2.5a14 14 0 0 1 0 19 14 14 0 0 1 0-19Z" />
         </svg>
       );
     case "terminal":
@@ -274,6 +409,14 @@ export default function PresenceBar({
       ? `${presence.details} · ♪ ${presence.listening}`
       : presence.details ||
         (presence.listening ? `♪ ${presence.listening}` : p.onlineBadge);
+  const showDeviceBadge =
+    presence.platform === "macos" || presence.platform === "windows";
+  const platformLabel =
+    presence.platform === "macos"
+      ? "macOS"
+      : presence.platform === "windows"
+        ? "Windows"
+        : "";
 
   return (
     <div className="mt-4 flex items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-3.5 py-2.5 transition-colors hover:border-[var(--border-strong)]">
@@ -287,11 +430,22 @@ export default function PresenceBar({
           <span className="truncate text-[12.5px] font-semibold text-[var(--ink-primary)]">
             {headline}
           </span>
-          {presence.startedAt ? (
-            <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400">
-              {formatElapsed(presence.startedAt, now)}
-            </span>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {showDeviceBadge ? (
+              <span
+                className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)]"
+                title={platformLabel}
+                aria-label={platformLabel}
+              >
+                <DevicePlatformIcon platform={presence.platform} />
+              </span>
+            ) : null}
+            {presence.startedAt ? (
+              <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400">
+                {formatElapsed(presence.startedAt, now)}
+              </span>
+            ) : null}
+          </div>
         </div>
         <p className="mt-0.5 truncate text-[11.5px] text-[var(--ink-secondary)]">
           {subline}

@@ -51,16 +51,18 @@
   </a>
 </p>
 
-## 实时在线状态（Discord 风格）
+## 实时在线状态（Discord 风格 · Mac / Windows 双端）
 
-主页左上角的个人名片内置实时在线状态栏，自动根据电脑端心跳显示**在线 / 离线**与正在使用的应用（支持 **VS Code**、**Cursor**、**网易云音乐**后台听歌识别、**YouTube / 哔哩哔哩**、**英雄联盟**、**Chrome / Edge 浏览器**等，超过 90 秒无心跳自动切换为离线）：
+主页左上角的个人名片内置实时在线状态栏，自动根据电脑端心跳显示**在线 / 离线**、**Apple / Windows 11 设备图标**与正在使用的应用（支持 **VS Code / Cursor / Antigravity**、**主流浏览器（仅显示浏览器名，不暴露网页标题）**、**Discord**、**网易云音乐**后台听歌识别、**Telegram**、**Steam（含游戏状态）**、**英雄联盟**等；支持 Mac 与 Windows 同时在线自动按活跃度切换，锁屏或超过 90 秒无心跳自动离线）：
 
-1. **本地开发体验**：先运行 `npm run dev`，新开终端运行 `npm run presence` 即可在 `localhost:4321` 实时看到当前桌面活动。
+1. **本地开发体验**：先运行 `pnpm run dev`，新开终端运行 `pnpm run presence` 即可在 `localhost:4321` 实时看到当前桌面活动。
 2. **Cloudflare Pages 线上配置**：
-   - 在 Cloudflare Pages 项目后台 **Settings → Environment variables** 添加 `PRESENCE_SECRET`（自定义密钥）。
-   - 在 **Settings → Functions → KV namespace bindings** 绑定一个变量名为 `PRESENCE_KV` 的 KV 命名空间。
+   - 在 Cloudflare Pages 项目后台 **Settings → Variables and secrets** 添加加密密钥 `PRESENCE_SECRET`。
+   - 在 **Settings → Bindings** 绑定一个变量名为 `PRESENCE_KV` 的 KV 命名空间。
    - 在本地项目根目录创建 `.env`（参考 `.env.example`），填入 `PRESENCE_ENDPOINT=https://rover.wuwa.uno/api/presence` 与相同的 `PRESENCE_SECRET`。
-3. **Windows 开机无窗口静默运行**：双击 `scripts/start-presence-hidden.vbs`（或将其快捷方式放入 `Win + R` → `shell:startup` 启动目录）即可后台静默上报。
+3. **无感开机后台自启**：
+   - **macOS**：运行 `pnpm run presence:install:mac` 即可注册 `launchd` 后台服务，开机自动静默运行（卸载：`pnpm run presence:uninstall:mac`）。
+   - **Windows**：双击 `scripts/install-windows-autostart.bat` 即可注册开机无窗口静默自启并立即启动（卸载：`scripts/uninstall-windows-autostart.bat`）。
 
 ## 目录结构
 

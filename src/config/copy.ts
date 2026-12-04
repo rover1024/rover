@@ -61,6 +61,8 @@ export interface LocaleCopy {
       watching: string;
       playing: string;
       browsing: string;
+      chatting: string;
+      using: string;
       active: string;
     };
   };
@@ -148,6 +150,8 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
         watching: "正在看",
         playing: "正在玩",
         browsing: "正在浏览",
+        chatting: "正在使用",
+        using: "正在使用",
         active: "当前在线",
       },
     },
@@ -238,7 +242,9 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
         watching: "Watching",
         playing: "Playing",
         browsing: "Browsing in",
-        active: "Online on",
+        chatting: "Chatting on",
+        using: "Using",
+        active: "Online",
       },
     },
     projects: [
