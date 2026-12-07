@@ -133,9 +133,12 @@ class WebGLFallback extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
-export default function CarScene() {
+export default function CarScene({ onReady }: { onReady?: () => void }) {
   const [ready, setReady] = useState(false);
-  const showModel = useCallback(() => setReady(true), []);
+  const showModel = useCallback(() => {
+    setReady(true);
+    onReady?.();
+  }, [onReady]);
   return (
     <WebGLFallback>
       <Canvas
@@ -153,9 +156,9 @@ export default function CarScene() {
         style={{
           position: 'absolute',
           inset: 0,
-          background: 'inherit',
+          background: 'transparent',
           visibility: ready ? 'visible' : 'hidden',
-          touchAction: 'none',
+          touchAction: 'pan-y',
         }}
       >
         <Suspense fallback={null}>

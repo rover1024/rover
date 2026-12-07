@@ -16,6 +16,7 @@ import {
   type SocialLinkItem,
 } from "../../config/copy";
 import { setTheme } from "../../lib/theme";
+import AmbientBackground from "./AmbientBackground";
 import MapCard from "./MapCard";
 import PresenceBar, { useLivePresence } from "./PresenceBar";
 import { techBadges, TechLogoIcon } from "./techLogos";
@@ -72,18 +73,78 @@ const SOCIAL_ICONS: Record<SocialLinkItem["id"], ReactNode> = {
 };
 
 const cardMotion = {
-  hidden: { opacity: 0, y: 18, scale: 0.985 },
+  hidden: { opacity: 0, y: 16, scale: 0.99 },
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
     scale: 1,
     transition: {
-      delay: i * 0.06,
-      duration: 0.55,
+      delay: i * 0.05,
+      duration: 0.5,
       ease: [0.16, 1, 0.3, 1] as [number, number, number, number],
     },
   }),
 };
+
+/**
+ * Dual-layer CSS Grid text slot that always reserves max(height(zh), height(en))
+ * and max(width(zh), width(en)) automatically at every breakpoint, guaranteeing
+ * 0px layout shift and smooth opacity cross-fade on language toggle without clipping.
+ */
+function LangText({
+  lang,
+  zh,
+  en,
+  className = "",
+  itemClassName = "",
+  align = "start",
+  inline = false,
+}: {
+  lang: Lang;
+  zh: ReactNode;
+  en: ReactNode;
+  className?: string;
+  itemClassName?: string;
+  align?: "start" | "end" | "center";
+  inline?: boolean;
+}) {
+  const alignClass =
+    align === "end"
+      ? "justify-items-end text-right"
+      : align === "center"
+        ? "justify-items-center text-center"
+        : "justify-items-start text-left";
+
+  return (
+    <span
+      className={`${inline ? "inline-grid" : "grid"} grid-cols-1 ${alignClass} ${className}`}
+    >
+      <span
+        className={`col-start-1 row-start-1 transition-opacity duration-200 motion-reduce:transition-none ${
+          lang === "zh"
+            ? "opacity-100 visible"
+            : "pointer-events-none invisible select-none opacity-0"
+        } ${itemClassName}`}
+        aria-hidden={lang !== "zh"}
+      >
+        {zh}
+      </span>
+      <span
+        className={`col-start-1 row-start-1 transition-opacity duration-200 motion-reduce:transition-none ${
+          lang === "en"
+            ? "opacity-100 visible"
+            : "pointer-events-none invisible select-none opacity-0"
+        } ${itemClassName}`}
+        aria-hidden={lang !== "en"}
+      >
+        {en}
+      </span>
+    </span>
+  );
+}
+
+const ZH = SITE_COPY.zh;
+const EN = SITE_COPY.en;
 
 export default function BentoHome({
   avatarUrl,
@@ -92,8 +153,10 @@ export default function BentoHome({
 }: BentoHomeProps) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const [isDark, setIsDark] = useState(false);
+  const [snowEnabled, setSnowEnabled] = useState(true);
+  const [carReady, setCarReady] = useState(false);
   const [activeProject, setActiveProject] = useState<string>(
-    SITE_COPY[initialLang].projects[0].id,
+    ZH.projects[0].id,
   );
   const [imgSrc, setImgSrc] = useState(avatarUrl || "/github-avatar.png");
   const presence = useLivePresence();
@@ -104,6 +167,10 @@ export default function BentoHome({
       setLang(savedLang);
       document.documentElement.lang = savedLang === "zh" ? "zh-CN" : "en";
       document.title = SITE_COPY[savedLang].pageTitle;
+    }
+    const savedSnow = localStorage.getItem("rover-snow");
+    if (savedSnow === "off") {
+      setSnowEnabled(false);
     }
     const syncTheme = () => {
       setIsDark(document.documentElement.classList.contains("dark"));
@@ -118,15 +185,28 @@ export default function BentoHome({
   }, []);
 
   const handleLangToggle = (next: Lang) => {
+    if (next === lang) return;
     setLang(next);
     localStorage.setItem("rover-lang", next);
     document.documentElement.lang = next === "zh" ? "zh-CN" : "en";
     document.title = SITE_COPY[next].pageTitle;
   };
 
+  const handleSnowToggle = () => {
+    setSnowEnabled((prev) => {
+      const next = !prev;
+      localStorage.setItem("rover-snow", next ? "on" : "off");
+      return next;
+    });
+  };
+
   const handleThemeToggle = () => {
     setTheme(isDark ? "light" : "dark");
   };
+
+  const handleCarReady = useCallback(() => {
+    setCarReady(true);
+  }, []);
 
   const handleSpotlight = useCallback((e: ReactPointerEvent<HTMLElement>) => {
     const el = e.currentTarget;
@@ -138,144 +218,193 @@ export default function BentoHome({
   const c = SITE_COPY[lang];
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-[1160px] flex-col justify-center px-4 py-6 sm:px-6 md:py-10">
-      {/* Minimal Floating Utility Header (NO multi-page links — pure single-page controls) */}
-      <motion.header
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-        className="mb-4 flex items-center justify-between px-1"
+    <>
+      <AmbientBackground enabled={snowEnabled} isDark={isDark} />
+
+      <div
+        data-ambient={snowEnabled ? "active" : "off"}
+        className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1160px] flex-col justify-center px-3.5 py-5 sm:px-6 sm:py-7 lg:py-9"
       >
-        <div className="flex items-center gap-2.5">
-          <span className="h-2 w-2 rounded-full bg-[var(--accent-primary)] shadow-[0_0_10px_var(--accent-primary)]" />
-          <span className="font-mono text-xs font-medium tracking-wide text-[var(--ink-secondary)]">
-            {SITE_META.domain}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {/* ZH / EN Segmented Switch */}
-          <div
-            className="flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] p-0.5 shadow-xs"
-            role="group"
-            aria-label="Language switcher"
-          >
-            <button
-              type="button"
-              onClick={() => handleLangToggle("zh")}
-              className={`cursor-pointer rounded-full px-3 py-1 font-mono text-[11px] font-medium transition-all ${lang === "zh"
-                  ? "bg-[var(--ink-primary)] text-[var(--surface-bg)]"
-                  : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                }`}
-            >
-              中文
-            </button>
-            <button
-              type="button"
-              onClick={() => handleLangToggle("en")}
-              className={`cursor-pointer rounded-full px-3 py-1 font-mono text-[11px] font-medium transition-all ${lang === "en"
-                  ? "bg-[var(--ink-primary)] text-[var(--surface-bg)]"
-                  : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                }`}
-            >
-              EN
-            </button>
-          </div>
-
-          {/* Dark / Light Theme Toggle */}
-          <button
-            type="button"
-            onClick={handleThemeToggle}
-            aria-label={isDark ? c.themeLight : c.themeDark}
-            title={isDark ? c.themeLight : c.themeDark}
-            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 font-mono text-[11px] font-medium text-[var(--ink-secondary)] shadow-xs transition-all hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-          >
-            {isDark ? (
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-              </svg>
-            ) : (
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-              </svg>
-            )}
-            <span>{isDark ? "LIGHT" : "DARK"}</span>
-          </button>
-        </div>
-      </motion.header>
-
-      {/* Main Flagship 12-Column Bento Grid */}
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
-        {/* 1. Compact Engineering Stack Bar (Moved to Top) */}
-        <motion.section
-          custom={0}
-          initial="hidden"
-          animate="visible"
-          variants={cardMotion}
-          onPointerMove={handleSpotlight}
-          className="bento-surface px-5 py-3.5 md:col-span-12"
+        {/* Minimal Floating Utility Header — single row even on 375px iOS */}
+        <motion.header
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="mb-3.5 flex items-center justify-between gap-2 px-0.5 sm:mb-4 sm:px-1"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="font-mono text-[11px] font-medium tracking-wider text-[var(--ink-muted)]">
-              {c.stackTitle}
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)] shadow-[0_0_10px_var(--accent-primary)]" />
+            <span className="truncate font-mono text-xs font-medium tracking-wide text-[var(--ink-secondary)]">
+              {SITE_META.domain}
             </span>
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              {techBadges.map((badge) => (
-                <span
-                  key={badge.name}
-                  className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ink-secondary)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)] hover:shadow-xs"
-                >
-                  <TechLogoIcon
-                    badge={badge}
-                    className="h-3.5 w-3.5 object-contain"
-                  />
-                  {badge.name}
-                </span>
-              ))}
-            </div>
           </div>
-        </motion.section>
 
-        {/* 2. Identity Card (Larger Circular GitHub Avatar + Localized Role + 5 SVG Social Logos) */}
-        <motion.section
-          custom={1}
-          initial="hidden"
-          animate="visible"
-          variants={cardMotion}
-          onPointerMove={handleSpotlight}
-          className="bento-surface flex min-h-[340px] flex-col justify-between p-6 sm:p-7 md:col-span-5"
-        >
-          <div>
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-4 sm:gap-5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Snowfall Toggle (WCAG pause/stop control) */}
+            <button
+              type="button"
+              onClick={handleSnowToggle}
+              aria-label={snowEnabled ? c.snow.on : c.snow.off}
+              title={snowEnabled ? c.snow.on : c.snow.off}
+              className={`flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] font-medium shadow-xs backdrop-blur-md transition-all sm:px-3 ${
+                snowEnabled
+                  ? "border-sky-400/40 bg-[var(--surface-glass)] text-sky-600 hover:border-sky-400/70 dark:border-sky-400/30 dark:text-sky-300"
+                  : "border-[var(--border-subtle)] bg-[var(--surface-glass)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                className="h-3.5 w-3.5 shrink-0"
+              >
+                <path d="M8 1.5v13M2.4 4.75l11.2 6.5M13.6 4.75l-11.2 6.5" />
+              </svg>
+              <span className="hidden sm:inline">
+                <LangText
+                  lang={lang}
+                  zh={ZH.snow.label}
+                  en={EN.snow.label}
+                  inline
+                  align="center"
+                />
+              </span>
+            </button>
+
+            {/* ZH / EN Segmented Switch */}
+            <div
+              className="flex h-8 items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] p-0.5 shadow-xs backdrop-blur-md"
+              role="group"
+              aria-label="Language switcher"
+            >
+              <button
+                type="button"
+                aria-pressed={lang === "zh"}
+                onClick={() => handleLangToggle("zh")}
+                className={`h-full cursor-pointer rounded-full px-2.5 font-mono text-[11px] font-medium transition-all sm:px-3 ${
+                  lang === "zh"
+                    ? "bg-[var(--ink-primary)] text-[var(--surface-bg)]"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                中文
+              </button>
+              <button
+                type="button"
+                aria-pressed={lang === "en"}
+                onClick={() => handleLangToggle("en")}
+                className={`h-full cursor-pointer rounded-full px-2.5 font-mono text-[11px] font-medium transition-all sm:px-3 ${
+                  lang === "en"
+                    ? "bg-[var(--ink-primary)] text-[var(--surface-bg)]"
+                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
+            {/* Dark / Light Theme Toggle */}
+            <button
+              type="button"
+              onClick={handleThemeToggle}
+              aria-label={isDark ? c.themeLight : c.themeDark}
+              title={isDark ? c.themeLight : c.themeDark}
+              className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] px-2.5 font-mono text-[11px] font-medium text-[var(--ink-secondary)] shadow-xs backdrop-blur-md transition-all hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] sm:px-3"
+            >
+              {isDark ? (
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                </svg>
+              ) : (
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                </svg>
+              )}
+              <span className="hidden sm:inline">{isDark ? "LIGHT" : "DARK"}</span>
+            </button>
+          </div>
+        </motion.header>
+
+        {/* Responsive 12-Column Bento Grid:
+            - Phone (<768px): 1 column
+            - Tablet (768px..1023px): Row1 = 6/6, Map = 12, Projects = 12
+            - Laptop & Desktop (>=1024px): Row1 = 5/7, Row2 = 4/8 */}
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
+          {/* 1. Compact Engineering Stack Bar */}
+          <motion.section
+            custom={0}
+            initial="hidden"
+            animate="visible"
+            variants={cardMotion}
+            onPointerMove={handleSpotlight}
+            className="bento-surface px-4 py-3.5 sm:px-5 md:col-span-12"
+          >
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+              <LangText
+                lang={lang}
+                zh={ZH.stackTitle}
+                en={EN.stackTitle}
+                inline
+                className="shrink-0 font-mono text-[11px] font-medium tracking-wider text-[var(--ink-muted)]"
+              />
+              <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
+                {techBadges.map((badge) => (
+                  <span
+                    key={badge.name}
+                    className="inline-flex select-none items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--surface-elevated)] hover:text-[var(--ink-primary)] hover:shadow-xs"
+                  >
+                    <TechLogoIcon
+                      badge={badge}
+                      className="h-3.5 w-3.5 object-contain"
+                    />
+                    {badge.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </motion.section>
+
+          {/* 2. Identity Card (Auto-fits both languages via LangText — zero overflow & zero shift) */}
+          <motion.section
+            custom={1}
+            initial="hidden"
+            animate="visible"
+            variants={cardMotion}
+            onPointerMove={handleSpotlight}
+            className="bento-surface flex flex-col justify-between p-5 sm:p-6 md:col-span-6 lg:col-span-5"
+          >
+            <div>
+              <div className="flex items-center gap-4">
                 <div className="relative shrink-0">
                   <img
                     src={imgSrc}
                     onError={() => setImgSrc("/github-avatar.png")}
                     alt={name}
-                    className="h-28 w-28 rounded-full border border-[var(--border-strong)] object-cover shadow-[0_14px_34px_rgba(0,0,0,0.22)] transition-transform duration-500 hover:scale-[1.03] sm:h-[124px] sm:w-[124px]"
+                    className="h-20 w-20 rounded-full border border-[var(--border-strong)] object-cover shadow-[0_14px_34px_rgba(0,0,0,0.2)] transition-transform duration-500 hover:scale-[1.03] sm:h-24 sm:w-24 lg:h-[112px] lg:w-[112px]"
                   />
                   <span
-                    className={`absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--surface-card)] transition-colors duration-300 ${
+                    className={`absolute bottom-0.5 right-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-full border-2 border-[var(--surface-card)] transition-colors duration-300 sm:bottom-1 sm:right-1 sm:h-5 sm:w-5 ${
                       presence.online
                         ? "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]"
                         : "bg-zinc-400 dark:bg-zinc-500"
@@ -291,186 +420,235 @@ export default function BentoHome({
                     ) : null}
                   </span>
                 </div>
-                <div>
-                  <h1 className="text-[28px] leading-none font-bold tracking-[-0.035em] text-[var(--ink-primary)] sm:text-[32px]">
+
+                <div className="min-w-0 flex-1">
+                  <h1 className="truncate text-[26px] leading-none font-bold tracking-[-0.035em] text-[var(--ink-primary)] sm:text-[30px]">
                     {name}
                   </h1>
-                  <p className="mt-2 text-[14.5px] font-medium text-[var(--accent-primary)]">
-                    {c.role}
-                  </p>
+                  <LangText
+                    lang={lang}
+                    zh={ZH.role}
+                    en={EN.role}
+                    className="mt-2 text-[14px] font-medium text-[var(--accent-primary)] sm:text-[14.5px]"
+                    itemClassName="truncate w-full"
+                  />
                   <p className="mt-1 font-mono text-[12px] text-[var(--ink-muted)]">
                     {SITE_META.handle}
                   </p>
                 </div>
               </div>
+
+              <LangText
+                lang={lang}
+                zh={
+                  <>
+                    <strong className="font-medium text-[var(--ink-primary)]">
+                      {ZH.bioLead}
+                    </strong>{" "}
+                    {ZH.bioRest}
+                  </>
+                }
+                en={
+                  <>
+                    <strong className="font-medium text-[var(--ink-primary)]">
+                      {EN.bioLead}
+                    </strong>{" "}
+                    {EN.bioRest}
+                  </>
+                }
+                className="mt-4 w-full text-[13.5px] leading-[1.72] text-[var(--ink-secondary)] sm:mt-5 sm:text-[14px]"
+                itemClassName="w-full"
+              />
+
+              {/* Discord-style Live Presence Activity Bar */}
+              <PresenceBar presence={presence} lang={lang} />
             </div>
 
-            <p className="mt-5 text-[14.5px] leading-[1.76] text-[var(--ink-secondary)]">
-              <strong className="font-medium text-[var(--ink-primary)]">
-                {c.bioLead}
-              </strong>{" "}
-              {c.bioRest}
-            </p>
-
-            {/* Discord-style Live Presence Activity Bar */}
-            <PresenceBar presence={presence} lang={lang} />
-          </div>
-
-          {/* 5 Crisp Brand Logo Social Icons */}
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            {SOCIAL_LINKS.map((s) => (
-              <a
-                key={s.id}
-                href={s.href}
-                target={s.href.startsWith("mailto:") ? undefined : "_blank"}
-                rel={
-                  s.href.startsWith("mailto:")
-                    ? undefined
-                    : "noopener noreferrer"
-                }
-                aria-label={s.name}
-                data-tip={`${s.name} · ${s.handle}`}
-                className="social-icon-btn"
-              >
-                {SOCIAL_ICONS[s.id]}
-              </a>
-            ))}
-          </div>
-        </motion.section>
-
-        {/* 3. Clean GLB 3D XPENG P7 Card (Exact Upstream Presentation, No HUD Buttons) */}
-        <motion.section
-          custom={2}
-          initial="hidden"
-          animate="visible"
-          variants={cardMotion}
-          onPointerMove={handleSpotlight}
-          aria-label={c.carLabel}
-          className="bento-surface relative min-h-[340px] overflow-hidden p-0 md:col-span-7"
-          style={{
-            background: isDark
-              ? "radial-gradient(ellipse at 50% 42%, #1c1e2a, #090a0d 80%)"
-              : "radial-gradient(ellipse at 50% 42%, #fff, #eceef2 85%)",
-          }}
-        >
-          <img
-            src="/p7/front.webp"
-            alt=""
-            draggable={false}
-            className="pointer-events-none absolute inset-0 m-auto h-[78%] w-4/5 object-contain"
-          />
-          <Suspense fallback={null}>
-            <CarScene />
-          </Suspense>
-        </motion.section>
-
-        {/* 4. Live Leaflet SYSU South Campus Geographic Map Card */}
-        <motion.section
-          custom={3}
-          initial="hidden"
-          animate="visible"
-          variants={cardMotion}
-          onPointerMove={handleSpotlight}
-          className="bento-surface min-h-[290px] overflow-hidden p-0 md:col-span-4 md:min-h-[348px]"
-        >
-          <MapCard lang={lang} isDark={isDark} />
-        </motion.section>
-
-        {/* 5. Zero-Jitter Smooth Expandable Personal Projects Card */}
-        <motion.section
-          custom={4}
-          initial="hidden"
-          animate="visible"
-          variants={cardMotion}
-          onPointerMove={handleSpotlight}
-          className="bento-surface flex min-h-[290px] flex-col p-6 md:col-span-8 md:min-h-[348px]"
-        >
-          <div className="mb-3.5 flex items-center justify-between">
-            <span className="font-mono text-[11px] font-medium tracking-wider text-[var(--ink-muted)]">
-              {c.projectsTitle}
-            </span>
-            <span className="font-mono text-[11px] text-[var(--ink-muted)]">
-              {c.projectsHint}
-            </span>
-          </div>
-
-          <div className="flex flex-1 flex-col justify-start gap-2">
-            {c.projects.map((proj) => {
-              const isOpen = activeProject === proj.id;
-              return (
-                <div
-                  key={proj.id}
-                  className={`rounded-2xl border transition-colors duration-300 ${isOpen
-                      ? "border-[var(--border-strong)] bg-[var(--surface-elevated)]"
-                      : "border-transparent bg-[var(--surface-muted)] hover:border-[var(--border-subtle)]"
-                    }`}
+            {/* 5 Crisp Brand Logo Social Icons */}
+            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              {SOCIAL_LINKS.map((s) => (
+                <a
+                  key={s.id}
+                  href={s.href}
+                  target={s.href.startsWith("mailto:") ? undefined : "_blank"}
+                  rel={
+                    s.href.startsWith("mailto:")
+                      ? undefined
+                      : "noopener noreferrer"
+                  }
+                  aria-label={s.name}
+                  data-tip={`${s.name} · ${s.handle}`}
+                  className="social-icon-btn"
                 >
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setActiveProject(proj.id)}
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: proj.accent }}
-                      />
-                      <span className="text-[14.5px] font-semibold tracking-tight text-[var(--ink-primary)]">
-                        {proj.title}
-                      </span>
-                      <span className="hidden truncate text-[13px] text-[var(--ink-secondary)] sm:inline">
-                        {proj.summary}
-                      </span>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {proj.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-mono text-[10px] text-[var(--ink-secondary)]"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  </button>
+                  {SOCIAL_ICONS[s.id]}
+                </a>
+              ))}
+            </div>
+          </motion.section>
 
+          {/* 3. Clean GLB 3D XPENG P7 Card (Stretches cleanly to match Identity Card on md+) */}
+          <motion.section
+            custom={2}
+            initial="hidden"
+            animate="visible"
+            variants={cardMotion}
+            onPointerMove={handleSpotlight}
+            aria-label={c.carLabel}
+            className="bento-surface relative min-h-[240px] overflow-hidden p-0 sm:min-h-[300px] md:col-span-6 md:min-h-[348px] lg:col-span-7"
+            style={{
+              background: isDark
+                ? "radial-gradient(ellipse at 50% 42%, #1c1e2a, #090a0d 82%)"
+                : "radial-gradient(ellipse at 50% 42%, #ffffff, #eceef3 86%)",
+            }}
+          >
+            {/* Static placeholder smoothly hidden once interactive 3D GLB renders */}
+            {!carReady ? (
+              <img
+                src="/p7/front.webp"
+                alt=""
+                draggable={false}
+                className="pointer-events-none absolute inset-0 m-auto h-[78%] w-4/5 object-contain"
+              />
+            ) : null}
+            <Suspense fallback={null}>
+              <CarScene onReady={handleCarReady} />
+            </Suspense>
+          </motion.section>
+
+          {/* 4. Live Leaflet SYSU South Campus Geographic Map Card */}
+          <motion.section
+            custom={3}
+            initial="hidden"
+            animate="visible"
+            variants={cardMotion}
+            onPointerMove={handleSpotlight}
+            className="bento-surface h-[270px] overflow-hidden p-0 sm:h-[300px] md:col-span-12 lg:col-span-4 lg:h-auto lg:min-h-[416px]"
+          >
+            <MapCard lang={lang} isDark={isDark} />
+          </motion.section>
+
+          {/* 5. Zero-Jitter Smooth Expandable Personal Projects Card */}
+          <motion.section
+            custom={4}
+            initial="hidden"
+            animate="visible"
+            variants={cardMotion}
+            onPointerMove={handleSpotlight}
+            className="bento-surface flex flex-col p-4 sm:p-6 md:col-span-12 lg:col-span-8 lg:min-h-[416px]"
+          >
+            <div className="mb-3.5 flex items-center justify-between gap-2">
+              <LangText
+                lang={lang}
+                zh={ZH.projectsTitle}
+                en={EN.projectsTitle}
+                inline
+                className="font-mono text-[11px] font-medium tracking-wider text-[var(--ink-muted)]"
+              />
+              <LangText
+                lang={lang}
+                zh={ZH.projectsHint}
+                en={EN.projectsHint}
+                inline
+                align="end"
+                className="font-mono text-[11px] text-[var(--ink-muted)]"
+              />
+            </div>
+
+            <div className="flex flex-1 flex-col justify-start gap-2">
+              {ZH.projects.map((zhProj, idx) => {
+                const enProj = EN.projects[idx];
+                const isOpen = activeProject === zhProj.id;
+                return (
                   <div
-                    className="project-accordion-panel"
-                    data-open={isOpen ? "true" : "false"}
-                    aria-hidden={!isOpen}
-                    inert={!isOpen || undefined}
+                    key={zhProj.id}
+                    className={`rounded-2xl border transition-colors duration-300 ${
+                      isOpen
+                        ? "border-[var(--border-strong)] bg-[var(--surface-elevated)]"
+                        : "border-transparent bg-[var(--surface-muted)] hover:border-[var(--border-subtle)]"
+                    }`}
                   >
-                    <div className="project-accordion-inner px-4">
-                      <div className="mb-3 flex flex-wrap items-end justify-between gap-3 border-t border-[var(--border-subtle)] pt-2.5">
-                        <p className="max-w-xl text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-                          {proj.detail}
-                        </p>
-                        <a
-                          href={proj.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          tabIndex={isOpen ? 0 : -1}
-                          className="inline-flex shrink-0 items-center gap-1 font-mono text-[11.5px] font-medium text-[var(--accent-primary)] hover:underline"
-                        >
-                          {c.visitSite} ↗
-                        </a>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setActiveProject(zhProj.id)}
+                      className="flex w-full cursor-pointer flex-col items-start gap-2 px-3.5 py-3 text-left sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4"
+                    >
+                      <div className="flex w-full min-w-0 flex-1 items-center gap-2.5">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: zhProj.accent }}
+                        />
+                        <span className="shrink-0 text-[14px] font-semibold tracking-tight text-[var(--ink-primary)] sm:text-[14.5px]">
+                          {zhProj.title}
+                        </span>
+                        <LangText
+                          lang={lang}
+                          zh={zhProj.summary}
+                          en={enProj.summary}
+                          className="min-w-0 flex-1 text-[12.5px] text-[var(--ink-secondary)] sm:text-[13px]"
+                          itemClassName="w-full truncate"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 pl-4.5 sm:shrink-0 sm:flex-nowrap sm:pl-0">
+                        {zhProj.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-card)] px-2 py-0.5 font-mono text-[10px] text-[var(--ink-secondary)]"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </button>
+
+                    <div
+                      className="project-accordion-panel"
+                      data-open={isOpen ? "true" : "false"}
+                      aria-hidden={!isOpen}
+                      inert={!isOpen || undefined}
+                    >
+                      <div className="project-accordion-inner px-3.5 sm:px-4">
+                        <div className="mb-3 flex flex-col gap-2.5 border-t border-[var(--border-subtle)] pt-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+                          <LangText
+                            lang={lang}
+                            zh={zhProj.detail}
+                            en={enProj.detail}
+                            className="min-w-0 flex-1 text-[13px] leading-[1.6] text-[var(--ink-secondary)]"
+                            itemClassName="w-full"
+                          />
+                          <a
+                            href={zhProj.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            tabIndex={isOpen ? 0 : -1}
+                            className="inline-flex shrink-0 items-center gap-1 self-end whitespace-nowrap font-mono text-[11.5px] font-medium text-[var(--accent-primary)] hover:underline sm:self-auto"
+                          >
+                            <LangText
+                              lang={lang}
+                              zh={ZH.visitSite}
+                              en={EN.visitSite}
+                              inline
+                              align="end"
+                            />{" "}
+                            ↗
+                          </a>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        </motion.section>
-      </div>
+                );
+              })}
+            </div>
+          </motion.section>
+        </div>
 
-      {/* Subtle Copyright Footer */}
-      <footer className="mt-4 flex items-center justify-end px-2 font-mono text-[11px] text-[var(--ink-muted)]">
-        <span>
-          © {SITE_META.copyrightYear} {name}
-        </span>
-      </footer>
-    </div>
+        {/* Subtle Copyright Footer */}
+        <footer className="mt-4 flex items-center justify-end px-1 font-mono text-[11px] text-[var(--ink-muted)] sm:px-2">
+          <span>
+            © {SITE_META.copyrightYear} {name}
+          </span>
+        </footer>
+      </div>
+    </>
   );
 }

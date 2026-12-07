@@ -117,6 +117,21 @@
   border-color: var(--border-strong);
 }
 
+/* ─── Frosted Glass Surface Elevation when Snowfall Backdrop is Active ─── */
+[data-ambient="active"] .bento-surface {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(10px) saturate(1.12);
+  -webkit-backdrop-filter: blur(10px) saturate(1.12);
+}
+
+.dark [data-ambient="active"] .bento-surface {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.042) 0%, rgba(255, 255, 255, 0.012) 100%),
+    rgba(11, 13, 17, 0.78);
+  backdrop-filter: blur(12px) saturate(1.16);
+  -webkit-backdrop-filter: blur(12px) saturate(1.16);
+}
+
 /* ─── Tactile Social Logo Icon Buttons ─── */
 .social-icon-btn {
   position: relative;

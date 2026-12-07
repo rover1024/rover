@@ -157,7 +157,7 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
   const m = SITE_COPY[lang].map;
 
   return (
-    <div className="relative h-full min-h-[290px] w-full overflow-hidden rounded-[22px]">
+    <div className="relative h-full w-full overflow-hidden rounded-[22px]">
       {/* Live Interactive Leaflet Satellite / Street Map */}
       <div
         ref={containerRef}
@@ -185,7 +185,7 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
           <button
             type="button"
             onClick={() => setMapMode("satellite")}
-            className={`cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-[10px] font-medium transition-all ${
+            className={`min-w-[42px] cursor-pointer rounded-full px-2.5 py-0.5 text-center font-mono text-[10px] font-medium transition-all ${
               mapMode === "satellite"
                 ? "bg-white text-black"
                 : "text-white/80 hover:text-white"
@@ -196,7 +196,7 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
           <button
             type="button"
             onClick={() => setMapMode("street")}
-            className={`cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-[10px] font-medium transition-all ${
+            className={`min-w-[42px] cursor-pointer rounded-full px-2.5 py-0.5 text-center font-mono text-[10px] font-medium transition-all ${
               mapMode === "street"
                 ? "bg-white text-black"
                 : "text-white/80 hover:text-white"
@@ -223,9 +223,28 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
 
       {/* Bottom HUD: SYSU South Campus Badge + Zoom & Recenter */}
       <div className="pointer-events-none absolute inset-x-3.5 bottom-3.5 z-10 flex items-end justify-between gap-2">
-        <div>
-          <div className="text-[16px] font-semibold tracking-tight text-white drop-shadow-sm">
-            {m.location}
+        <div className="min-w-0 flex-1">
+          <div className="grid grid-cols-1 text-[15px] font-semibold tracking-tight text-white drop-shadow-sm">
+            <span
+              className={`col-start-1 row-start-1 w-full truncate transition-opacity duration-200 motion-reduce:transition-none ${
+                lang === "zh"
+                  ? "opacity-100 visible"
+                  : "pointer-events-none invisible select-none opacity-0"
+              }`}
+              aria-hidden={lang !== "zh"}
+            >
+              {SITE_COPY.zh.map.location}
+            </span>
+            <span
+              className={`col-start-1 row-start-1 w-full truncate transition-opacity duration-200 motion-reduce:transition-none ${
+                lang === "en"
+                  ? "opacity-100 visible"
+                  : "pointer-events-none invisible select-none opacity-0"
+              }`}
+              aria-hidden={lang !== "en"}
+            >
+              {SITE_COPY.en.map.location}
+            </span>
           </div>
           <div className="mt-0.5 font-mono text-[10.5px] text-white/75">
             {CAMPUS_WGS84[0].toFixed(5)}° N, {CAMPUS_WGS84[1].toFixed(5)}° E · UTC+8

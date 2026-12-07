@@ -38,6 +38,11 @@ export interface LocaleCopy {
   stackTitle: string;
   themeLight: string;
   themeDark: string;
+  snow: {
+    label: string;
+    on: string;
+    off: string;
+  };
   map: {
     satMode: string;
     mapMode: string;
@@ -127,6 +132,11 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
     stackTitle: "核心技术栈",
     themeLight: "切换浅色",
     themeDark: "切换暗黑",
+    snow: {
+      label: "初雪",
+      on: "关闭初雪效果",
+      off: "开启初雪效果",
+    },
     map: {
       satMode: "卫星",
       mapMode: "地图",
@@ -196,6 +206,16 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
         accent: "#a78bfa",
         url: "https://saturn.wuwa.uno/",
       },
+      {
+        id: "notes",
+        title: "Rover's Obsidian",
+        summary: "Rover 的 Obsidian 笔记站点",
+        detail:
+          "整理了 React、TypeScript、Golang、Python、Agent 等技术笔记与阅读记录，支持目录浏览、全文搜索和按最近更新查看。",
+        tags: ["Obsidian", "VitePress", "Nolebase"],
+        accent: "#f59e0b",
+        url: "https://obsidian.wuwa.uno/",
+      },
     ],
   },
 
@@ -209,22 +229,26 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
     role: "Software Engineer",
     status: "BUILDING",
     bioLead:
-      "Building resilient web apps, design systems, and cloud-native tooling with React, TypeScript & Go.",
-    bioRest:
-      "Obsessed with clean architecture and tactile UI craft. Based in Guangzhou — urban architecture photography, pour-over coffee, and night drives in a Starlight Silver XPENG Next P7.",
+      "Focused on modern web architecture, React, TypeScript, Node.js, Go & AI Agents.",
+    bioRest: "Currently busy directing agents to ship code.",
     carLabel: "New Moon Silver XPENG P7. Drag to rotate.",
     projectsTitle: "SELECTED WORKS",
     projectsHint: "Click to inspect inline",
-    visitSite: "Visit website",
+    visitSite: "Visit site",
     stackTitle: "ENGINEERING STACK",
     themeLight: "Light",
     themeDark: "Dark",
+    snow: {
+      label: "Snow",
+      on: "Pause snowfall",
+      off: "Enable snowfall",
+    },
     map: {
       satMode: "SAT",
       mapMode: "MAP",
       incompleteMsg: "Some map tiles could not load",
       retry: "Retry",
-      location: "Sun Yat-sen University · South Campus",
+      location: "SYSU · South Campus",
       recenterTip: "Return to Sun Yat-sen University South Campus",
     },
     presence: {
@@ -251,9 +275,9 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
       {
         id: "navigation",
         title: "阿漂导航",
-        summary: "A personal start page that syncs your bookmarks",
+        summary: "Personal start page with cross-device sync",
         detail:
-          "Group your favorite sites, drag bookmarks into order, and switch search engines in the search box. Sign in with GitHub to use the same bookmarks on another device.",
+          "Group favorite sites, drag to reorder bookmarks, and switch search engines. Sign in with GitHub to sync across devices.",
         tags: ["React", "Hono", "Cloudflare D1"],
         accent: "#7c8cff",
         url: "https://nav.wuwa.uno/",
@@ -261,9 +285,9 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
       {
         id: "blog",
         title: "哈基漂的博客",
-        summary: "Notes on code, AI workflows, and everyday life",
+        summary: "Code, AI workflows, and everyday essays",
         detail:
-          "Posts range from handling timeouts in Go to weekend rides between Guangzhou and Foshan. Browse the archive by date, search for a post, or explore the photo gallery.",
+          "Essays from Go timeout handling to weekend bike rides across Guangzhou and Foshan, with archive search and a photo gallery.",
         tags: ["TanStack Start", "Go Fiber", "SQLite"],
         accent: "#38bdf8",
         url: "https://blog.wuwa.uno/",
@@ -271,9 +295,9 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
       {
         id: "leaf",
         title: "一纸简历 Leaf",
-        summary: "A bilingual résumé editor for A4 layouts",
+        summary: "Bilingual résumé editor for A4 layouts",
         detail:
-          "Keep separate Chinese and English drafts, switch templates, and reorder experience, projects, and skills. Export an A4 PDF with selectable text and clickable links.",
+          "Maintain Chinese and English drafts, switch templates, reorder sections, and export A4 PDFs with selectable text and links.",
         tags: ["React", "TypeScript", "React-pdf"],
         accent: "#34d399",
         url: "https://resuem.wuwa.uno/",
@@ -281,12 +305,22 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
       {
         id: "saturn",
         title: "粒子土星",
-        summary: "Explore Saturn and its rings with hand gestures",
+        summary: "Explore Saturn and its rings by hand",
         detail:
-          "Saturn and its rings are drawn from particles. With the camera on, move your thumb and index finger apart to zoom in, or raise and lower your hand to tilt the view.",
+          "Particle-rendered Saturn and rings. Turn on the camera to pinch-zoom with thumb and index finger or tilt by moving your hand.",
         tags: ["Three.js", "GLSL", "MediaPipe"],
         accent: "#a78bfa",
         url: "https://saturn.wuwa.uno/",
+      },
+      {
+        id: "notes",
+        title: "Rover's Obsidian",
+        summary: "Rover's Obsidian notes vault",
+        detail:
+          "Personal Obsidian vault covering React, TypeScript, Golang, Python, AI agents, and reading notes, with search and recent updates.",
+        tags: ["Obsidian", "VitePress", "Nolebase"],
+        accent: "#f59e0b",
+        url: "https://obsidian.wuwa.uno/",
       },
     ],
   },
