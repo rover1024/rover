@@ -216,6 +216,16 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
         accent: "#f59e0b",
         url: "https://obsidian.wuwa.uno/",
       },
+      {
+        id: "golang",
+        title: "Go 语言教程",
+        summary: "边学边写可在线运行的 Go 教程",
+        detail:
+          "包含 15 节 Go 基础到并发语法与 JS 对照，内置 Playground 可直接格式化和运行代码，还收录了在线练习、面试题与生态导航。",
+        tags: ["Go", "React", "CodeMirror"],
+        accent: "#00add8",
+        url: "https://go.wuwa.uno/",
+      },
     ],
   },
 
@@ -321,6 +331,16 @@ export const SITE_COPY: Record<Lang, LocaleCopy> = {
         tags: ["Obsidian", "VitePress", "Nolebase"],
         accent: "#f59e0b",
         url: "https://obsidian.wuwa.uno/",
+      },
+      {
+        id: "golang",
+        title: "Go 语言教程",
+        summary: "Interactive Go tutorial with online Playground",
+        detail:
+          "15 lessons from Go basics to concurrency with JS comparisons, an embedded Playground to format and run code, plus exercises and interview prep.",
+        tags: ["Go", "React", "CodeMirror"],
+        accent: "#00add8",
+        url: "https://go.wuwa.uno/",
       },
     ],
   },
