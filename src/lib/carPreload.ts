@@ -57,8 +57,8 @@ export function preloadCarAssets(): {
 } {
   if (!glbPromise) {
     glbPromise = fetchAssetBuffer(
-      '/p7/new-moon-silver.glb',
-      '/p7/new-moon-silver.bin',
+      '/p7/new-moon-silver.glb?v=2',
+      '/p7/new-moon-silver.bin?v=2',
       'glTF',
     ).catch((err) => {
       glbPromise = null;
@@ -67,8 +67,8 @@ export function preloadCarAssets(): {
   }
   if (!hdrPromise) {
     hdrPromise = fetchAssetBuffer(
-      '/p7/studio.hdr',
-      '/p7/studio.hdr.bin',
+      '/p7/studio.hdr?v=2',
+      '/p7/studio.hdr.bin?v=2',
       '#?',
     ).catch((err) => {
       hdrPromise = null;
