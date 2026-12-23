@@ -1,10 +1,11 @@
-import { motion } from "framer-motion";
 import {
   lazy,
   Suspense,
   useCallback,
   useEffect,
+  useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -15,6 +16,7 @@ import {
   type Lang,
   type SocialLinkItem,
 } from "../../config/copy";
+import { preloadCarAssets } from "../../lib/carPreload";
 import { setTheme } from "../../lib/theme";
 import AmbientBackground from "./AmbientBackground";
 import MapCard from "./MapCard";
@@ -70,20 +72,6 @@ const SOCIAL_ICONS: Record<SocialLinkItem["id"], ReactNode> = {
       <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
     </svg>
   ),
-};
-
-const cardMotion = {
-  hidden: { opacity: 0, y: 16, scale: 0.99 },
-  visible: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      delay: i * 0.05,
-      duration: 0.5,
-      ease: [0.16, 1, 0.3, 1] as [number, number, number, number],
-    },
-  }),
 };
 
 /**
@@ -146,6 +134,10 @@ function LangText({
 const ZH = SITE_COPY.zh;
 const EN = SITE_COPY.en;
 
+function delayStyle(ms: number): CSSProperties {
+  return { "--enter-delay": `${ms}ms` } as CSSProperties;
+}
+
 export default function BentoHome({
   avatarUrl,
   name,
@@ -154,12 +146,14 @@ export default function BentoHome({
   const [lang, setLang] = useState<Lang>(initialLang);
   const [isDark, setIsDark] = useState(false);
   const [snowEnabled, setSnowEnabled] = useState(true);
+  const [mountCar, setMountCar] = useState(false);
   const [carReady, setCarReady] = useState(false);
   const [activeProject, setActiveProject] = useState<string>(
     ZH.projects[0].id,
   );
   const [imgSrc, setImgSrc] = useState(avatarUrl || "/github-avatar.png");
   const presence = useLivePresence();
+  const rectCacheRef = useRef<WeakMap<HTMLElement, DOMRect>>(new WeakMap());
 
   useEffect(() => {
     const savedLang = localStorage.getItem("rover-lang");
@@ -181,7 +175,17 @@ export default function BentoHome({
       attributes: true,
       attributeFilter: ["class"],
     });
-    return () => observer.disconnect();
+
+    // Fire 3D model + HDR downloads concurrently with CarScene chunk right after first paint
+    const raf = window.requestAnimationFrame(() => {
+      preloadCarAssets();
+      setMountCar(true);
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
   }, []);
 
   const handleLangToggle = (next: Lang) => {
@@ -208,9 +212,23 @@ export default function BentoHome({
     setCarReady(true);
   }, []);
 
+  const handleSpotlightEnter = useCallback(
+    (e: ReactPointerEvent<HTMLElement>) => {
+      rectCacheRef.current.set(
+        e.currentTarget,
+        e.currentTarget.getBoundingClientRect(),
+      );
+    },
+    [],
+  );
+
   const handleSpotlight = useCallback((e: ReactPointerEvent<HTMLElement>) => {
     const el = e.currentTarget;
-    const rect = el.getBoundingClientRect();
+    let rect = rectCacheRef.current.get(el);
+    if (!rect) {
+      rect = el.getBoundingClientRect();
+      rectCacheRef.current.set(el, rect);
+    }
     el.style.setProperty("--mx", `${e.clientX - rect.left}px`);
     el.style.setProperty("--my", `${e.clientY - rect.top}px`);
   }, []);
@@ -226,12 +244,7 @@ export default function BentoHome({
         className="relative z-10 mx-auto flex min-h-screen w-full max-w-[1160px] flex-col justify-center px-3.5 py-5 sm:px-6 sm:py-7 lg:py-9"
       >
         {/* Minimal Floating Utility Header — single row even on 375px iOS */}
-        <motion.header
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="mb-3.5 flex items-center justify-between gap-2 px-0.5 sm:mb-4 sm:px-1"
-        >
+        <header className="bento-enter bento-enter-header mb-3.5 flex items-center justify-between gap-2 px-0.5 sm:mb-4 sm:px-1">
           <div className="flex min-w-0 items-center gap-2">
             <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent-primary)] shadow-[0_0_10px_var(--accent-primary)]" />
             <span className="truncate font-mono text-xs font-medium tracking-wide text-[var(--ink-secondary)]">
@@ -246,7 +259,7 @@ export default function BentoHome({
               onClick={handleSnowToggle}
               aria-label={snowEnabled ? c.snow.on : c.snow.off}
               title={snowEnabled ? c.snow.on : c.snow.off}
-              className={`flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] font-medium shadow-xs backdrop-blur-md transition-all sm:px-3 ${
+              className={`flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] font-medium shadow-xs transition-all sm:px-3 ${
                 snowEnabled
                   ? "border-sky-400/40 bg-[var(--surface-glass)] text-sky-600 hover:border-sky-400/70 dark:border-sky-400/30 dark:text-sky-300"
                   : "border-[var(--border-subtle)] bg-[var(--surface-glass)] text-[var(--ink-muted)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
@@ -275,7 +288,7 @@ export default function BentoHome({
 
             {/* ZH / EN Segmented Switch */}
             <div
-              className="flex h-8 items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] p-0.5 shadow-xs backdrop-blur-md"
+              className="flex h-8 items-center rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] p-0.5 shadow-xs"
               role="group"
               aria-label="Language switcher"
             >
@@ -311,7 +324,7 @@ export default function BentoHome({
               onClick={handleThemeToggle}
               aria-label={isDark ? c.themeLight : c.themeDark}
               title={isDark ? c.themeLight : c.themeDark}
-              className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] px-2.5 font-mono text-[11px] font-medium text-[var(--ink-secondary)] shadow-xs backdrop-blur-md transition-all hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] sm:px-3"
+              className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-glass)] px-2.5 font-mono text-[11px] font-medium text-[var(--ink-secondary)] shadow-xs transition-all hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)] sm:px-3"
             >
               {isDark ? (
                 <svg
@@ -344,7 +357,7 @@ export default function BentoHome({
               <span className="hidden sm:inline">{isDark ? "LIGHT" : "DARK"}</span>
             </button>
           </div>
-        </motion.header>
+        </header>
 
         {/* Responsive 12-Column Bento Grid:
             - Phone (<768px): 1 column
@@ -352,13 +365,11 @@ export default function BentoHome({
             - Laptop & Desktop (>=1024px): Row1 = 5/7, Row2 = 4/8 */}
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
           {/* 1. Compact Engineering Stack Bar */}
-          <motion.section
-            custom={0}
-            initial="hidden"
-            animate="visible"
-            variants={cardMotion}
+          <section
+            style={delayStyle(0)}
+            onPointerEnter={handleSpotlightEnter}
             onPointerMove={handleSpotlight}
-            className="bento-surface px-4 py-3.5 sm:px-5 md:col-span-12"
+            className="bento-surface bento-enter px-4 py-3.5 sm:px-5 md:col-span-12"
           >
             <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
               <LangText
@@ -383,22 +394,24 @@ export default function BentoHome({
                 ))}
               </div>
             </div>
-          </motion.section>
+          </section>
 
           {/* 2. Identity Card (Auto-fits both languages via LangText — zero overflow & zero shift) */}
-          <motion.section
-            custom={1}
-            initial="hidden"
-            animate="visible"
-            variants={cardMotion}
+          <section
+            style={delayStyle(40)}
+            onPointerEnter={handleSpotlightEnter}
             onPointerMove={handleSpotlight}
-            className="bento-surface flex flex-col justify-between p-5 sm:p-6 md:col-span-6 lg:col-span-5"
+            className="bento-surface bento-enter flex flex-col justify-between p-5 sm:p-6 md:col-span-6 lg:col-span-5"
           >
             <div>
               <div className="flex items-center gap-4">
                 <div className="relative shrink-0">
                   <img
                     src={imgSrc}
+                    width={112}
+                    height={112}
+                    decoding="async"
+                    fetchPriority="high"
                     onError={() => setImgSrc("/github-avatar.png")}
                     alt={name}
                     className="h-20 w-20 rounded-full border border-[var(--border-strong)] object-cover shadow-[0_14px_34px_rgba(0,0,0,0.2)] transition-transform duration-500 hover:scale-[1.03] sm:h-24 sm:w-24 lg:h-[112px] lg:w-[112px]"
@@ -484,18 +497,16 @@ export default function BentoHome({
                 </a>
               ))}
             </div>
-          </motion.section>
+          </section>
 
           {/* 3. Clean GLB 3D XPENG P7 Card (Stretches cleanly to match Identity Card on md+) */}
-          <motion.section
-            custom={2}
-            initial="hidden"
-            animate="visible"
-            variants={cardMotion}
+          <section
+            onPointerEnter={handleSpotlightEnter}
             onPointerMove={handleSpotlight}
             aria-label={c.carLabel}
-            className="bento-surface relative min-h-[240px] overflow-hidden p-0 sm:min-h-[300px] md:col-span-6 md:min-h-[348px] lg:col-span-7"
+            className="bento-surface bento-enter relative min-h-[240px] overflow-hidden p-0 sm:min-h-[300px] md:col-span-6 md:min-h-[348px] lg:col-span-7"
             style={{
+              ...delayStyle(80),
               background: isDark
                 ? "radial-gradient(ellipse at 50% 42%, #1c1e2a, #090a0d 82%)"
                 : "radial-gradient(ellipse at 50% 42%, #ffffff, #eceef3 86%)",
@@ -506,35 +517,35 @@ export default function BentoHome({
               <img
                 src="/p7/front.webp"
                 alt=""
+                fetchPriority="high"
+                decoding="async"
                 draggable={false}
                 className="pointer-events-none absolute inset-0 m-auto h-[78%] w-4/5 object-contain"
               />
             ) : null}
-            <Suspense fallback={null}>
-              <CarScene onReady={handleCarReady} />
-            </Suspense>
-          </motion.section>
+            {mountCar ? (
+              <Suspense fallback={null}>
+                <CarScene onReady={handleCarReady} />
+              </Suspense>
+            ) : null}
+          </section>
 
           {/* 4. Live Leaflet SYSU South Campus Geographic Map Card */}
-          <motion.section
-            custom={3}
-            initial="hidden"
-            animate="visible"
-            variants={cardMotion}
+          <section
+            style={delayStyle(120)}
+            onPointerEnter={handleSpotlightEnter}
             onPointerMove={handleSpotlight}
-            className="bento-surface h-[270px] overflow-hidden p-0 sm:h-[300px] md:col-span-12 lg:col-span-4 lg:h-auto lg:min-h-[416px]"
+            className="bento-surface bento-enter h-[270px] overflow-hidden p-0 sm:h-[300px] md:col-span-12 lg:col-span-4 lg:h-auto lg:min-h-[416px]"
           >
             <MapCard lang={lang} isDark={isDark} />
-          </motion.section>
+          </section>
 
           {/* 5. Zero-Jitter Smooth Expandable Personal Projects Card */}
-          <motion.section
-            custom={4}
-            initial="hidden"
-            animate="visible"
-            variants={cardMotion}
+          <section
+            style={delayStyle(160)}
+            onPointerEnter={handleSpotlightEnter}
             onPointerMove={handleSpotlight}
-            className="bento-surface flex flex-col p-4 sm:p-6 md:col-span-12 lg:col-span-8 lg:min-h-[416px]"
+            className="bento-surface bento-enter flex flex-col p-4 sm:p-6 md:col-span-12 lg:col-span-8 lg:min-h-[416px]"
           >
             <div className="mb-3.5 flex items-center justify-between gap-2">
               <LangText
@@ -639,7 +650,7 @@ export default function BentoHome({
                 );
               })}
             </div>
-          </motion.section>
+          </section>
         </div>
 
         {/* Subtle Copyright Footer */}

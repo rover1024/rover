@@ -1,4 +1,5 @@
 import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 
 export { L as leaflet };
 export type MapStyle = "satellite" | "streetZh" | "streetEn";

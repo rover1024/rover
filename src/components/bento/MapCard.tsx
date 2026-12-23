@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import type L from "leaflet";
 import type { mapLayers, MapStyle } from "../../lib/mapTiles";
 import { SITE_COPY, type Lang } from "../../config/copy";
-import "leaflet/dist/leaflet.css";
 
 interface MapCardProps {
   lang: Lang;
@@ -27,13 +26,7 @@ function formatGuangzhouTime(): string {
   return `${hh}:${mm}:${ss}`;
 }
 
-export default function MapCard({ lang, isDark }: MapCardProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<{ map: L.Map; layers: typeof mapLayers } | null>(null);
-  const [retry, setRetry] = useState(0);
-  const [incomplete, setIncomplete] = useState(false);
-  const [mapMode, setMapMode] = useState<MapMode>("satellite");
-  const style: MapStyle = mapMode === "satellite" ? "satellite" : lang === "zh" ? "streetZh" : "streetEn";
+function GuangzhouClock() {
   const [clock, setClock] = useState<string>("--:--:--");
 
   useEffect(() => {
@@ -43,6 +36,17 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
     }, 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  return <>{clock}</>;
+}
+
+export default function MapCard({ lang, isDark }: MapCardProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<{ map: L.Map; layers: typeof mapLayers } | null>(null);
+  const [retry, setRetry] = useState(0);
+  const [incomplete, setIncomplete] = useState(false);
+  const [mapMode, setMapMode] = useState<MapMode>("satellite");
+  const style: MapStyle = mapMode === "satellite" ? "satellite" : lang === "zh" ? "streetZh" : "streetEn";
 
   useEffect(() => {
     let cancelled = false;
@@ -208,7 +212,7 @@ export default function MapCard({ lang, isDark }: MapCardProps) {
 
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/55 px-2.5 py-1 font-mono text-[10px] font-medium text-white/95 backdrop-blur-md">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-          {clock}
+          <GuangzhouClock />
         </span>
       </div>
 

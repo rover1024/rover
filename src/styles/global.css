@@ -8,7 +8,7 @@
   --surface-card: #ffffff;
   --surface-elevated: #f8f9fb;
   --surface-muted: #f4f5f8;
-  --surface-glass: rgba(255, 255, 255, 0.82);
+  --surface-glass: rgba(255, 255, 255, 0.9);
 
   --ink-primary: #111114;
   --ink-secondary: #5a5c66;
@@ -29,7 +29,7 @@
   --surface-card: #0b0d11;
   --surface-elevated: #12151d;
   --surface-muted: rgba(255, 255, 255, 0.024);
-  --surface-glass: rgba(11, 13, 17, 0.76);
+  --surface-glass: rgba(11, 13, 17, 0.88);
 
   --ink-primary: #f4f5f7;
   --ink-secondary: #9097a5;
@@ -117,19 +117,55 @@
   border-color: var(--border-strong);
 }
 
-/* ─── Frosted Glass Surface Elevation when Snowfall Backdrop is Active ─── */
+/* ─── Translucent Surface Elevation when Snowfall Backdrop is Active ───
+   Avoid full-card real-time backdrop-filter over the 60/120fps snow canvas so
+   the GPU compositor doesn't re-run 5 large Gaussian blur passes every frame. */
 [data-ambient="active"] .bento-surface {
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(10px) saturate(1.12);
-  -webkit-backdrop-filter: blur(10px) saturate(1.12);
+  background: rgba(255, 255, 255, 0.9);
 }
 
 .dark [data-ambient="active"] .bento-surface {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.042) 0%, rgba(255, 255, 255, 0.012) 100%),
-    rgba(11, 13, 17, 0.78);
-  backdrop-filter: blur(12px) saturate(1.16);
-  -webkit-backdrop-filter: blur(12px) saturate(1.16);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.014) 100%),
+    rgba(11, 13, 17, 0.88);
+}
+
+/* ─── Zero-JS First-Paint Entrance Animation (replaces 125KB framer-motion SSR opacity:0 lock) ─── */
+@keyframes bento-enter-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes bento-enter-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.bento-enter {
+  animation: bento-enter-up 0.48s cubic-bezier(0.16, 1, 0.3, 1) var(--enter-delay, 0ms) both;
+}
+
+.bento-enter-header {
+  animation-name: bento-enter-down;
+  animation-duration: 0.42s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bento-enter {
+    animation: none;
+  }
 }
 
 /* ─── Tactile Social Logo Icon Buttons ─── */

@@ -12,6 +12,9 @@ const {
   description = 'Personal homepage of Rover (@rover1024), Software Engineer based in Guangzhou.',
   lang = 'zh-CN',
 } = Astro.props;
+
+const fontHref =
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap';
 ---
 
 <!doctype html>
@@ -23,13 +26,21 @@ const {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
 
-    <!-- Typography: Inter + JetBrains Mono -->
+    <!-- Preload above-the-fold P7 hero preview for instant LCP -->
+    <link rel="preload" as="image" href="/p7/front.webp" fetchpriority="high" />
+
+    <!-- Typography: Inter + JetBrains Mono (non-render-blocking) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
+      href={fontHref}
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link rel="stylesheet" href={fontHref} />
+    </noscript>
 
     <!-- Default strictly to Light theme; only activate dark when explicitly chosen. -->
     <script is:inline>

@@ -359,6 +359,22 @@ function AppBrandIcon({ appId }: { appId?: string }): ReactNode {
   }
 }
 
+function ElapsedBadge({ startedAt }: { startedAt: number }) {
+  const [now, setNow] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    setNow(Date.now());
+    const interval = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [startedAt]);
+
+  return (
+    <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400">
+      {formatElapsed(startedAt, now)}
+    </span>
+  );
+}
+
 export default function PresenceBar({
   presence,
   lang,
@@ -370,11 +386,9 @@ export default function PresenceBar({
   const p = SITE_COPY[lang].presence;
 
   useEffect(() => {
+    if (presence.online) return;
     setNow(Date.now());
-    const interval = window.setInterval(
-      () => setNow(Date.now()),
-      presence.online ? 1000 : 30_000,
-    );
+    const interval = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(interval);
   }, [presence.online]);
 
@@ -440,11 +454,7 @@ export default function PresenceBar({
                 <DevicePlatformIcon platform={presence.platform} />
               </span>
             ) : null}
-            {presence.startedAt ? (
-              <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400">
-                {formatElapsed(presence.startedAt, now)}
-              </span>
-            ) : null}
+            {presence.startedAt ? <ElapsedBadge startedAt={presence.startedAt} /> : null}
           </div>
         </div>
         <p className="mt-0.5 truncate text-[11.5px] text-[var(--ink-secondary)]">

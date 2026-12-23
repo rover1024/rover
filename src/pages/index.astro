@@ -10,7 +10,7 @@ const copy = SITE_COPY.zh;
 
 <BaseLayout lang="zh-CN" title={copy.pageTitle} description={copy.pageDescription}>
   <BentoHome
-    avatarUrl={user.avatar_url || '/github-avatar.png'}
+    avatarUrl="/github-avatar.png"
     name={user.name || SITE_META.defaultName}
     initialLang="zh"
     client:load

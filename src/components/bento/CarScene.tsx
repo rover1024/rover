@@ -1,6 +1,5 @@
 import {
   Component,
-  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,11 +7,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { preloadCarAssets } from '../../lib/carPreload';
 
 const target: [number, number, number] = [0, 0.70, 0];
 const center = new THREE.Vector3(...target);
@@ -37,9 +38,49 @@ const STATIONARY_PARTS = new Set(['炽焰橙制动卡钳', '制动盘背板', '�
 const SPIN_GROUP_NAME = '__wheel_spin_group__';
 const WHEEL_ANGULAR_SPEED = 2.2;
 
-function Model({ onReady }: { onReady: () => void }) {
-  const { scene } = useLoader(GLTFLoader, '/p7/new-moon-silver.glb');
-  const studio = useLoader(HDRLoader, '/p7/studio.hdr');
+interface LoadedCarAssets {
+  scene: THREE.Group;
+  studio: THREE.DataTexture;
+}
+
+let parsedAssetsPromise: Promise<LoadedCarAssets> | null = null;
+
+function loadParsedCarAssets(): Promise<LoadedCarAssets> {
+  if (!parsedAssetsPromise) {
+    parsedAssetsPromise = (async () => {
+      const { glb, hdr } = preloadCarAssets();
+      const [glbBuf, hdrBuf] = await Promise.all([glb, hdr]);
+
+      const gltfLoader = new GLTFLoader();
+      gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+
+      const hdrBlobUrl = URL.createObjectURL(new Blob([hdrBuf]));
+      try {
+        const [gltf, studio] = await Promise.all([
+          gltfLoader.parseAsync(glbBuf, '/p7/'),
+          new HDRLoader().loadAsync(hdrBlobUrl),
+        ]);
+        return { scene: gltf.scene, studio };
+      } finally {
+        URL.revokeObjectURL(hdrBlobUrl);
+      }
+    })().catch((err) => {
+      parsedAssetsPromise = null;
+      throw err;
+    });
+  }
+  return parsedAssetsPromise;
+}
+
+function Model({
+  scene,
+  studio,
+  onReady,
+}: {
+  scene: THREE.Group;
+  studio: THREE.DataTexture;
+  onReady: () => void;
+}) {
   const { camera, size, invalidate } = useThree();
   const spinTargetsRef = useRef<Array<{ group: THREE.Group; sign: 1 | -1 }>>([]);
 
@@ -134,37 +175,81 @@ class WebGLFallback extends Component<{ children: ReactNode }, { failed: boolean
 }
 
 export default function CarScene({ onReady }: { onReady?: () => void }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [assets, setAssets] = useState<LoadedCarAssets | null>(null);
   const [ready, setReady] = useState(false);
+  const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadParsedCarAssets()
+      .then((loaded) => {
+        if (!cancelled) setAssets(loaded);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) setInView(entry.isIntersecting);
+      },
+      { threshold: 0.05 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onVis = () => setTabVisible(document.visibilityState === 'visible');
+    onVis();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
   const showModel = useCallback(() => {
     setReady(true);
     onReady?.();
   }, [onReady]);
+
+  const active = ready ? inView && tabVisible : true;
+
   return (
-    <WebGLFallback>
-      <Canvas
-        frameloop="always"
-        dpr={[1, 2]}
-        camera={camera}
-        fallback={null}
-        className="cursor-grab active:cursor-grabbing"
-        gl={{
-          antialias: true,
-          alpha: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 0.86,
-        }}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background: 'transparent',
-          visibility: ready ? 'visible' : 'hidden',
-          touchAction: 'pan-y',
-        }}
-      >
-        <Suspense fallback={null}>
-          <Model onReady={showModel} />
-        </Suspense>
-      </Canvas>
-    </WebGLFallback>
+    <div ref={wrapRef} className="absolute inset-0">
+      <WebGLFallback>
+        {assets ? (
+          <Canvas
+            frameloop={active ? 'always' : 'never'}
+            dpr={[1, 2]}
+            camera={camera}
+            fallback={null}
+            className="cursor-grab active:cursor-grabbing"
+            gl={{
+              antialias: true,
+              alpha: true,
+              powerPreference: 'high-performance',
+              toneMapping: THREE.ACESFilmicToneMapping,
+              toneMappingExposure: 0.86,
+            }}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'transparent',
+              visibility: ready ? 'visible' : 'hidden',
+              touchAction: 'pan-y',
+            }}
+          >
+            <Model scene={assets.scene} studio={assets.studio} onReady={showModel} />
+          </Canvas>
+        ) : null}
+      </WebGLFallback>
+    </div>
   );
 }
