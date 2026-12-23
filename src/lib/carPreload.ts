@@ -3,26 +3,52 @@ let hdrPromise: Promise<ArrayBuffer> | null = null;
 
 const canDecompressGzip = typeof DecompressionStream === 'function';
 
-async function fetchAssetBuffer(rawUrl: string, gzUrl: string): Promise<ArrayBuffer> {
-  const url = canDecompressGzip ? gzUrl : rawUrl;
-  const res = await fetch(url);
-  if (!res.ok) {
-    if (url === gzUrl) {
-      const fallback = await fetch(rawUrl);
-      if (!fallback.ok) throw new Error(`Failed to load ${rawUrl}: ${fallback.status}`);
-      return fallback.arrayBuffer();
-    }
-    throw new Error(`Failed to load ${url}: ${res.status}`);
+function hasPrefix(bytes: Uint8Array, ascii: string): boolean {
+  if (bytes.length < ascii.length) return false;
+  for (let i = 0; i < ascii.length; i++) {
+    if (bytes[i] !== ascii.charCodeAt(i)) return false;
   }
+  return true;
+}
+
+async function fetchRawValidated(url: string, magicAscii: string): Promise<ArrayBuffer> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed to load ${url}: ${res.status}`);
   const buf = await res.arrayBuffer();
-  const bytes = new Uint8Array(buf);
-  // Only run DecompressionStream if server did not already transparent-gunzip via Content-Encoding
-  if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    return new Response(
-      new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip')),
-    ).arrayBuffer();
+  if (!hasPrefix(new Uint8Array(buf), magicAscii)) {
+    throw new Error(`Invalid magic header for ${url}`);
   }
   return buf;
+}
+
+async function fetchAssetBuffer(
+  rawUrl: string,
+  gzBinUrl: string,
+  magicAscii: string,
+): Promise<ArrayBuffer> {
+  if (canDecompressGzip) {
+    try {
+      const res = await fetch(gzBinUrl);
+      if (res.ok) {
+        const compressed = await res.arrayBuffer();
+        const bytes = new Uint8Array(compressed);
+        let decompressed: ArrayBuffer | null = null;
+        if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+          decompressed = await new Response(
+            new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip')),
+          ).arrayBuffer();
+        } else if (hasPrefix(bytes, magicAscii)) {
+          decompressed = compressed;
+        }
+        if (decompressed && hasPrefix(new Uint8Array(decompressed), magicAscii)) {
+          return decompressed;
+        }
+      }
+    } catch {
+      // Fall back to uncompressed asset below
+    }
+  }
+  return fetchRawValidated(rawUrl, magicAscii);
 }
 
 export function preloadCarAssets(): {
@@ -32,19 +58,22 @@ export function preloadCarAssets(): {
   if (!glbPromise) {
     glbPromise = fetchAssetBuffer(
       '/p7/new-moon-silver.glb',
-      '/p7/new-moon-silver.glb.gz',
+      '/p7/new-moon-silver.bin',
+      'glTF',
     ).catch((err) => {
       glbPromise = null;
       throw err;
     });
   }
   if (!hdrPromise) {
-    hdrPromise = fetchAssetBuffer('/p7/studio.hdr', '/p7/studio.hdr.gz').catch(
-      (err) => {
-        hdrPromise = null;
-        throw err;
-      },
-    );
+    hdrPromise = fetchAssetBuffer(
+      '/p7/studio.hdr',
+      '/p7/studio.hdr.bin',
+      '#?',
+    ).catch((err) => {
+      hdrPromise = null;
+      throw err;
+    });
   }
   return { glb: glbPromise, hdr: hdrPromise };
 }
